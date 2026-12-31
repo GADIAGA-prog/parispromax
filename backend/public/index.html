@@ -28,7 +28,7 @@
   <link rel="icon" href="/assets/logo-emblem-128.png" />
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
   <link rel="manifest" href="/manifest.webmanifest?v=20260722-1" />
-  <link rel="stylesheet" href="/styles.css?v=20260928-2" />
+  <link rel="stylesheet" href="/styles.css?v=20261231-1" />
   <title>ParisPromax | Pronostics PMU Burkina Faso et résultats</title>
   <script type="application/ld+json">
   {
@@ -127,45 +127,34 @@
   <main>
     <section class="hero section" id="accueil">
       <div class="hero-copy reveal">
-        <div class="eyebrow"><span></span> COURSES · PRONOSTICS · ABONNEMENTS</div>
-        <h1>Vos courses et pronostics.<br /><em>Tout simplement.</em></h1>
-        <p class="hero-lead">Choisissez une course, consultez le pronostic puis activez la formule qui vous convient. Aucun jeu ni pari n’est effectué sur ParisPromax.</p>
+        <div class="edition">ParisPromax <span aria-hidden="true">/</span> Hippisme</div>
+        <h1>Le programme PMU<br><em>et les pronostics</em></h1>
+        <p class="hero-lead">Consultez les horaires et les partants. Avec un abonnement, retrouvez les analyses et les sélections complètes sur le site et sur Android.</p>
         <div class="hero-actions">
-          <a class="button button-primary button-large" href="#courses-du-jour">Voir les courses et pronostics <span aria-hidden="true">→</span></a>
-          <a class="button button-outline button-large" href="#abonnements">Voir les abonnements</a>
+          <a class="button button-primary button-large" href="#courses-du-jour">Voir les courses <span aria-hidden="true">→</span></a>
+          <a class="button button-outline button-large" href="#abonnements" id="hero-offer">Voir les formules</a>
         </div>
-        <div class="trust-row" aria-label="Engagements ParisPromax">
-          <span>✓ Réservé aux 18+</span><span>✓ Aucun pari effectué ni encaissé</span><span>✓ Paiement Mobile Money sécurisé</span>
-        </div>
+        <p class="hero-notice">18+ · Aucun pari sur ParisPromax. Les pronostics ne garantissent aucun gain.</p>
       </div>
-
-      <div class="hero-panel reveal delay-one" aria-label="Course du jour ParisPromax">
-        <div class="race-carousel race-carousel-panel" data-race-carousel data-carousel-start="0" data-carousel-label="Discipline de la course" aria-label="Images de courses hippiques">
-          <img class="race-carousel-slide active" src="/assets/race-flat.jpg" alt="Course de chevaux au galop sur une piste" width="1600" height="900" />
-          <div class="race-carousel-bar"><span><small>EN IMAGES</small><strong>Discipline de la course</strong></span></div>
+      <article class="hero-panel" aria-labelledby="hero-race">
+        <img class="cover-photo" src="/assets/race-flat.jpg" alt="Peloton de chevaux au galop" width="1600" height="900" fetchpriority="high">
+        <div class="edition-line"><span id="hero-race-status">Programme</span><time id="hero-race-time"></time></div>
+        <div class="race-caption">
+          <small id="hero-track"></small>
+          <h2 id="hero-race">Programme des courses</h2>
+          <p id="hero-meta">Chargement du programme…</p>
+          <details id="hero-runners" hidden>
+            <summary>Aperçu des partants et cotes</summary>
+            <div class="selection-preview" id="selection-preview"></div>
+          </details>
         </div>
-        <div class="panel-topline"><span class="live-dot"></span><span id="hero-race-status">COURSE DU JOUR</span><time id="hero-race-time">Aujourd'hui</time></div>
-        <div class="hero-race-head">
-          <div><small id="hero-track">Réunion principale</small><h2 id="hero-race">Course du jour</h2><p id="hero-meta">Chargement de la course…</p></div>
-          <div class="discipline-spotlight"><span>DISCIPLINE</span><strong id="hero-discipline">—</strong></div>
-        </div>
-        <div class="selection-preview" id="selection-preview">
-          <div class="pick main-pick"><span>1</span><div><small>BASE</small><strong>Partants en cours</strong></div><b>—</b></div>
-          <div class="pick"><span>2</span><div><small>CHANCE</small><strong>Course chargée</strong></div><b>—</b></div>
-          <div class="pick"><span>3</span><div><small>À SUIVRE</small><strong>Cotes disponibles</strong></div><b>—</b></div>
-        </div>
-        <div class="panel-footer"><span>Repères de course</span><span>Heure GMT+0</span></div>
-      </div>
-    </section>
-
-    <section class="section plans-section" id="abonnements">
-      <div class="plans-intro reveal">
-        <span class="section-kicker">ABONNEMENTS</span>
-        <h2>Choisissez votre formule.</h2>
-        <p>Un paiement prépayé, sans reconduction automatique, pour accéder aux pronostics complets sur le Web et Android.</p>
-        <ul><li>Pronostics et montants illustratifs</li><li>Courses, cotes et partants détaillés</li><li>Résultats et alertes avant le départ</li></ul>
-      </div>
-      <div class="plans-grid reveal delay-one" id="plans-grid"><div class="plan-placeholder"></div><div class="plan-placeholder"></div></div>
+      </article>
+      <nav class="race-shortcuts" aria-label="Accès rapides">
+        <a href="#quinte-pays">Nationale</a>
+        <a href="#ecd">Courses ECD</a>
+        <a href="#publications">Pronostics</a>
+        <a href="#resultats">Résultats</a>
+      </nav>
     </section>
 
     <section class="section today-section" id="courses-du-jour">
@@ -278,6 +267,16 @@
         <div class="result-placeholder"></div><div class="result-placeholder"></div><div class="result-placeholder"></div>
       </div>
       <p class="results-updated" id="results-updated" role="status"></p>
+    </section>
+
+    <section class="section plans-section" id="abonnements">
+      <div class="plans-intro reveal">
+        <span class="section-kicker">ABONNEMENTS</span>
+        <h2>Choisissez votre formule.</h2>
+        <p>Un paiement prépayé, sans reconduction automatique, pour accéder aux pronostics complets sur le Web et Android.</p>
+        <ul><li>Pronostics et montants illustratifs</li><li>Courses, cotes et partants détaillés</li><li>Résultats et alertes avant le départ</li></ul>
+      </div>
+      <div class="plans-grid reveal delay-one" id="plans-grid"><div class="plan-placeholder"></div><div class="plan-placeholder"></div></div>
     </section>
 
     <section class="section journey-section" id="guide">
@@ -508,6 +507,6 @@
   </aside>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="/app.js?v=20260928-2" defer></script>
+  <script src="/app.js?v=20261231-1" defer></script>
 </body>
 </html>
