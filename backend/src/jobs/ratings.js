@@ -40,13 +40,29 @@ function ratingFrom(stat) {
   return Math.round(Math.max(0, Math.min(100, blended * 160)));
 }
 
+// Bound memory while processing historical race data.
+async function* ratingResults() {
+  const take = 100;
+  let lastId;
+  for (;;) {
+    const page = await prisma.result.findMany({
+      take,
+      orderBy: { id: 'asc' },
+      ...(lastId === undefined ? {} : { where: { id: { gt: lastId } } }),
+      select: { id: true, winners: true, race: { select: { raw: true, date: true } } },
+    });
+    yield* page;
+    if (page.length < take) return;
+    lastId = page[page.length - 1].id;
+  }
+}
+
 // Returns { jockey: Map(name->stat), trainer: Map(name->stat) }.
 async function computeRatings() {
-  const results = await prisma.result.findMany({ include: { race: true } });
   const jockey = new Map();
   const trainer = new Map();
 
-  for (const res of results) {
+  for await (const res of ratingResults()) {
     let winners;
     try {
       winners = JSON.parse(res.winners);
