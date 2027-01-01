@@ -228,14 +228,14 @@ test('les résultats et le contact séparent les parcours utiles', () => {
   assert.match(historyScreen, /const displayItem = historyPredictionVariant\(item, category\)/);
 });
 
-test('le header ne duplique plus le bouton Android du bandeau rouge', () => {
+test('le bouton Android est unique dans l’en-tête entre Résultats et Voir les offres', () => {
   const headerStart = html.indexOf('<header class="site-header">');
   const headerEnd = html.indexOf('</header>', headerStart);
   const siteHeader = html.slice(headerStart, headerEnd);
   assert.notEqual(headerStart, -1);
   assert.notEqual(headerEnd, -1);
-  assert.doesNotMatch(siteHeader, /header-android-download|href="\/download\/android"|Télécharger Android|Installer Android/);
-  assert.doesNotMatch(styles, /\.header-android-download/);
+  assert.equal((siteHeader.match(/href="\/download\/android"/g) || []).length, 1);
+  assert.match(siteHeader, /Résultats<\/a>[\s\S]*href="\/download\/android"[\s\S]*Télécharger Android[\s\S]*Voir les offres/);
   assert.match(styles, /@media \(max-width: 1180px\)[\s\S]*\.site-header \{ grid-template-columns: minmax\(0, 1fr\) auto;/);
 });
 
