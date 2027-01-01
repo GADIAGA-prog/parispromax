@@ -228,14 +228,14 @@ test('les résultats et le contact séparent les parcours utiles', () => {
   assert.match(historyScreen, /const displayItem = historyPredictionVariant\(item, category\)/);
 });
 
-test('le header ne duplique plus le bouton Android du bandeau rouge', () => {
+test('le bouton Android est unique dans l’en-tête entre Résultats et Voir les offres', () => {
   const headerStart = html.indexOf('<header class="site-header">');
   const headerEnd = html.indexOf('</header>', headerStart);
   const siteHeader = html.slice(headerStart, headerEnd);
   assert.notEqual(headerStart, -1);
   assert.notEqual(headerEnd, -1);
-  assert.doesNotMatch(siteHeader, /header-android-download|href="\/download\/android"|Télécharger Android|Installer Android/);
-  assert.doesNotMatch(styles, /\.header-android-download/);
+  assert.equal((siteHeader.match(/href="\/download\/android"/g) || []).length, 1);
+  assert.match(siteHeader, /Résultats<\/a>[\s\S]*href="\/download\/android"[\s\S]*Télécharger Android[\s\S]*Voir les offres/);
   assert.match(styles, /@media \(max-width: 1180px\)[\s\S]*\.site-header \{ grid-template-columns: minmax\(0, 1fr\) auto;/);
 });
 
@@ -288,7 +288,16 @@ test('Android affiche la version native installée et le build EAS', () => {
   assert.match(profile, /const onDownloadLatestAndroid = useCallback/);
   assert.match(profile, /Linking\.openURL\(ANDROID_DOWNLOAD_URL\)/);
   assert.match(profile, /onPress=\{onDownloadLatestAndroid\}/);
-  assert.equal(appConfig.expo.version, '1.3.0');
+  assert.equal(appConfig.expo.version, '1.3.1');
+  assert.equal(appConfig.expo.android.package, 'com.parispromax.app');
+  assert.equal(appConfig.expo.updates.url, 'https://u.expo.dev/' + appConfig.expo.extra.eas.projectId);
+  assert.equal(appConfig.expo.runtimeVersion.policy, 'appVersion');
+  assert.equal(appConfig.expo.updates.checkAutomatically, 'ON_LOAD');
+  assert.equal(appConfig.expo.updates.fallbackToCacheTimeout, 0);
+  assert.equal(easConfig.build['production-apk'].channel, 'android-direct');
+  assert.equal(easConfig.build.production.channel, 'android-play');
+  assert.equal(easConfig.build.preview.channel, 'preview');
+  assert.ok(mobilePackage.dependencies['expo-updates']);
   assert.equal(mobilePackage.version, appConfig.expo.version);
   assert.equal(mobilePackageLock.version, appConfig.expo.version);
   assert.equal(mobilePackageLock.packages[''].version, appConfig.expo.version);
