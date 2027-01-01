@@ -1770,3 +1770,9 @@ html { scroll-padding-top: 126px; }
   .race-shortcuts { grid-template-columns:1fr 1fr; }
   .race-shortcuts a { padding:15px 10px; font-size:14px; }
 }
+#accueil .cover-photo { border:0; border-radius:0; box-shadow:none; }
+#accueil .cover-photo::after, #accueil .race-carousel-bar > span { display:none; }
+#accueil .race-carousel-bar { bottom:auto; top:72px; justify-content:flex-end; }
+#accueil .race-carousel-dots { background:#062d25db; padding:8px; border-radius:20px; }
+#accueil .hero-panel::before { pointer-events:none; }
+#accueil .hero-actions a { max-width:100%; text-align:center; white-space:normal; }

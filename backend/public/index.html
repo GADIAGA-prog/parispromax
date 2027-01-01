@@ -131,13 +131,15 @@
         <h1>Le programme PMU<br><em>et les pronostics</em></h1>
         <p class="hero-lead">Consultez les horaires et les partants. Avec un abonnement, retrouvez les analyses et les sélections complètes sur le site et sur Android.</p>
         <div class="hero-actions">
-          <a class="button button-primary button-large" href="#courses-du-jour">Voir les courses <span aria-hidden="true">→</span></a>
-          <a class="button button-outline button-large" href="#abonnements" id="hero-offer">Voir les formules</a>
+          <a class="button button-primary button-large" href="#courses-du-jour">Voir les courses et pronostics <span aria-hidden="true">→</span></a>
+          <a class="button button-outline button-large" id="hero-offer" href="#abonnements">Voir les abonnements</a>
         </div>
-        <p class="hero-notice">18+ · Aucun pari sur ParisPromax. Les pronostics ne garantissent aucun gain.</p>
+        <p class="hero-notice">18+ · Aucun jeu ni pari n’est effectué sur ParisPromax. Les pronostics ne garantissent aucun gain.</p>
       </div>
       <article class="hero-panel" aria-labelledby="hero-race">
-        <img class="cover-photo" src="/assets/race-flat.jpg" alt="Peloton de chevaux au galop" width="1600" height="900" fetchpriority="high">
+        <div class="race-carousel cover-photo" data-race-carousel data-carousel-start="0" data-carousel-label="Discipline de la course" aria-label="Images de courses hippiques">
+          <img class="race-carousel-slide active" src="/assets/race-flat.jpg" alt="Peloton de chevaux au galop" width="1600" height="900" fetchpriority="high">
+        </div>
         <div class="edition-line"><span id="hero-race-status">Programme</span><time id="hero-race-time"></time></div>
         <div class="race-caption">
           <small id="hero-track"></small>
