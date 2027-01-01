@@ -19,7 +19,8 @@
       "android": {
         "buildType": "apk"
       },
-      "autoIncrement": true
+      "autoIncrement": true,
+      "channel": "preview"
     },
     "production-apk": {
       "distribution": "internal",
@@ -30,7 +31,8 @@
       "android": {
         "buildType": "apk"
       },
-      "credentialsSource": "remote"
+      "credentialsSource": "remote",
+      "channel": "android-direct"
     },
     "production": {
       "autoIncrement": true,
@@ -39,7 +41,8 @@
       },
       "android": {
         "buildType": "app-bundle"
-      }
+      },
+      "channel": "android-play"
     }
   },
   "submit": {

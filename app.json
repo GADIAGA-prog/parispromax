@@ -3,7 +3,7 @@
     "name": "ParisPromax",
     "slug": "parispromax",
     "scheme": "parispromax",
-    "version": "1.3.0",
+    "version": "1.3.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -61,6 +61,14 @@
         "projectId": "bd874cb8-c838-471d-ae56-4ec920fb6db4"
       }
     },
-    "owner": "gadiaga"
+    "owner": "gadiaga",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/bd874cb8-c838-471d-ae56-4ec920fb6db4",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }
