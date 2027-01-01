@@ -24,9 +24,14 @@ test('les visuels hippiques illustrent le site et Android', () => {
   assert.match(webApp, /race-flat\.jpg/);
   assert.match(webApp, /race-harness\.jpg/);
   assert.match(html, /race-finish\.jpg/);
-  assert.equal((html.match(/data-race-carousel/g) || []).length, 2);
-  assert.equal((html.match(/race-carousel-slide active/g) || []).length, 2);
-  assert.match(html, /data-carousel-label="Discipline de la course"/);
+  assert.equal((html.match(/data-race-carousel/g) || []).length, 1);
+  assert.equal((html.match(/race-carousel-slide active/g) || []).length, 1);
+  // L'accueil change la course avec sa photo. La carte nationale conserve le diaporama.
+  assert.match(html, /id="front-picture" src="\/assets\/race-finish\.jpg"/);
+  assert.match(html, /aria-label="Course précédente"/);
+  assert.match(html, /aria-label="Course suivante"/);
+  assert.match(webApp, /front\.current=\(front\.current\+n\+\(i\?1:-1\)\)%n/);
+  assert.match(webApp, /\$\('#front-picture'\)\.src=/);
   assert.match(html, /data-carousel-label="Course nationale du jour"/);
   assert.doesNotMatch(html, /race-carousel-section/);
   assert.match(html, /Course nationale du jour/);
