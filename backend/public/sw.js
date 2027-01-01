@@ -1,9 +1,9 @@
-const CACHE_NAME = 'parispromax-shell-20260928-2';
+const CACHE_NAME = 'parispromax-shell-20261231-1';
 const CORE_ASSETS = [
   '/',
   '/manifest.webmanifest',
-  '/styles.css?v=20260928-2',
-  '/app.js?v=20260928-2',
+  '/styles.css?v=20261231-1',
+  '/app.js?v=20261231-1',
   '/assets/logo-emblem-128.png',
   '/assets/pwa-icon-192.png',
   '/assets/pwa-icon-512.png',

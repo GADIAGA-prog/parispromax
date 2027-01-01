@@ -82,14 +82,19 @@ test('le paiement explique comment obtenir le code OTP pour chaque operateur', (
   assert.match(paywall, /\*144\*4\*6\*\$\{amount\}#/);
 });
 
-test('l’accueil met les abonnements, courses et pronostics en avant sans ticker', () => {
+test('l’accueil affiche les courses avant les abonnements et les raccourcis sans ticker', () => {
   const heroPosition = html.indexOf('id="accueil"');
   const plansPosition = html.indexOf('id="abonnements"');
   const coursesPosition = html.indexOf('id="courses-du-jour"');
 
   assert.ok(heroPosition > -1);
-  assert.ok(plansPosition > heroPosition);
-  assert.ok(coursesPosition > plansPosition);
+  assert.ok(coursesPosition > heroPosition);
+  assert.ok(plansPosition > coursesPosition);
+  const shortcuts = html.match(/<nav class="race-shortcuts"[^>]*>([\s\S]*?)<\/nav>/)?.[1] || '';
+  for (const target of ['quinte-pays', 'ecd', 'publications', 'resultats']) {
+    assert.ok(shortcuts.includes('href="#' + target + '"'));
+    assert.ok(html.includes('id="' + target + '"'));
+  }
   assert.match(html, /ABONNEMENTS[\s\S]*Choisissez votre formule/);
   assert.match(html, /COURSE &amp; PRONOSTIC/);
   assert.doesNotMatch(html, /plan-ticker/);
@@ -101,11 +106,11 @@ test('la fenêtre de paiement reste lisible après le passage du site au thème 
   assert.match(finalContrastLayer, /\.modal \{[\s\S]*--text: #14212b;[\s\S]*background: #ffffff;/);
   assert.match(finalContrastLayer, /\.form-stack input,[\s\S]*color: #14212b;[\s\S]*background: #f7f9fa;/);
   assert.match(finalContrastLayer, /\.operator-chip\.active \{[\s\S]*background: #eaf7f1;/);
-  assert.match(html, /styles\.css\?v=20260928-2/);
-  assert.match(html, /app\.js\?v=20260928-2/);
-  assert.match(serviceWorker, /parispromax-shell-20260928-2/);
-  assert.match(serviceWorker, /styles\.css\?v=20260928-2/);
-  assert.match(serviceWorker, /app\.js\?v=20260928-2/);
+  assert.match(html, /styles\.css\?v=20261231-1/);
+  assert.match(html, /app\.js\?v=20261231-1/);
+  assert.match(serviceWorker, /parispromax-shell-20261231-1/);
+  assert.match(serviceWorker, /styles\.css\?v=20261231-1/);
+  assert.match(serviceWorker, /app\.js\?v=20261231-1/);
 });
 
 test('les règles responsive finales couvrent tablette et téléphone', () => {

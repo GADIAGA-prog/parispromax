@@ -780,6 +780,8 @@ function renderCountryMarquee() {
 }
 
 function renderPlans() {
+  const daily = state.plans.find(plan => Number(plan.days) === 1 && Number(plan.pricePromo) > 0);
+  $('#hero-offer').textContent = daily ? '1 jour · ' + formatFcfa(daily.pricePromo) : 'Voir les formules';
   const featuredId = state.plans.some((plan) => plan.id === 'monthly') ? 'monthly' : state.plans[0]?.id;
   $('#plans-grid').innerHTML = state.plans.map((plan) => {
     const featured = plan.id === featuredId;
@@ -834,6 +836,7 @@ async function loadRaces() {
     buildMemberNotifications();
     updateHeroRace();
   } catch (error) {
+    updateHeroRace(true);
     list.innerHTML = `<div class="empty-state"><p>${escapeHtml(error.message)}</p></div>`;
   } finally {
     await loadNationalSpotlight();
@@ -1730,22 +1733,35 @@ async function loadNationalSpotlight() {
   }
 }
 
-async function updateHeroRace() {
-  const first = firstRace();
-  if (!first) return;
-  $('#hero-track').textContent = first.track.name;
-  $('#hero-race').textContent = first.race.name;
-  $('#hero-race-time').textContent = first.race.time || 'Aujourd’hui';
-  $('#hero-meta').textContent = [raceReference(first.race), first.race.distance, `${first.race.runners || 0} partants`].filter(Boolean).join(' · ');
-  $('#hero-race-status').textContent = first.race.isQuinte ? 'COURSE NATIONALE · QUINTÉ+' : 'COURSE DU JOUR';
-  $('#hero-discipline').textContent = raceDiscipline(first.race);
+let heroRequest = 0;
+async function updateHeroRace(unavailable = false) {
+  const request = ++heroRequest;
+  const first = unavailable ? null : firstRace();
+  const runners = $('#hero-runners');
+  const preview = $('#selection-preview');
+  runners.hidden = true;
+  preview.replaceChildren();
+  const date = dateLabel(state.raceDate);
+  $('#hero-race-status').textContent = first?.race.isQuinte ? 'Quinté+' : 'Programme';
+  $('#hero-race-time').textContent = first ? [date, first.race.time].filter(Boolean).join(' · ') : '';
+  $('#hero-track').textContent = first?.track.name || '';
+  $('#hero-race').textContent = first?.race.name || 'Programme des courses';
+  if (!first) {
+    $('#hero-meta').textContent = unavailable ? 'Programme momentanément indisponible.' : 'En attente de la publication des courses.';
+    return;
+  }
+  const { race } = first;
+  $('#hero-meta').textContent = [raceReference(race), raceDiscipline(race), race.distance,
+    race.runners && race.runners + ' partants'].filter(Boolean).join(' · ');
   try {
-    const detail = await api(`/races/${encodeURIComponent(first.race.id)}`, { auth: false });
+    const detail = await api('/races/' + encodeURIComponent(race.id), { auth: false });
+    if (request !== heroRequest) return;
     const horses = (detail.horses || []).slice(0, 3);
-    $('#selection-preview').innerHTML = horses.map((horse, index) => `<div class="pick ${index === 0 ? 'main-pick' : ''}">
-      <span>${escapeHtml(horse.number)}</span><div><small>${index === 0 ? 'APERÇU' : 'PARTANT'}</small><strong>${escapeHtml(horse.name)}</strong></div><b>${horse.odds != null ? escapeHtml(horse.odds) : '—'}</b>
+    preview.innerHTML = horses.map(horse => `<div class="pick">
+      <span>${escapeHtml(horse.number)}</span><div><strong>${escapeHtml(horse.name)}</strong></div><b>${escapeHtml(horse.odds ?? '—')}</b>
     </div>`).join('');
-  } catch (_) { /* The main races list remains usable. */ }
+    runners.hidden = !horses.length;
+  } catch (_) { /* Le programme reste lisible sans les cotes. */ }
 }
 
 function findRace(id) {
@@ -2484,7 +2500,7 @@ async function boot() {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   }
   fetch('/android-release.json', { cache: 'no-store' }).then((response) => response.ok ? response.json() : null).then((release) => {
-    if (!release) return;
+    if (!release?.version || !release.versionCode) return;
     const banner = document.querySelector('[data-android-download-banner] strong');
     if (banner) banner.textContent = 'Android ' + release.version + ' · dernière version';
     const label = document.getElementById('android-release-label');
