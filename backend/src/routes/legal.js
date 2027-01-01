@@ -23,8 +23,8 @@ function page(title, body) {
   h1{color:#10b981} h2{color:#f8fafc;margin-top:28px}
   a{color:#10b981} .muted{color:#94a3b8;font-size:14px}
   ul{padding-left:20px}
-</style></head><body><div class="wrap">
-<p><a href="/">← ParisPromax</a></p>
+</style><link rel="stylesheet" href="/relief.css?v=20270101-4"></head><body class="pp-document"><header><a href="/"><img src="/assets/logo-emblem-128.png" width="44" height="44" alt="">PARISPRO<i>MAX</i></a><a href="/">Accueil →</a></header><div class="wrap">
+
 ${body}
 <p class="muted">Contact : <a href="mailto:${CONTACT}">${CONTACT}</a></p>
 </div></body></html>`;

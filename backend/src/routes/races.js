@@ -293,18 +293,23 @@ router.get('/history', optionalAuth, async (req, res) => {
   const country = String(req.query.country || 'bf').trim().toLowerCase();
   const ecdProfile = getEcdProfile(country);
   if (!ecdProfile) return res.status(400).json({ error: 'country invalide' });
+  // Dates are stored as YYYY-MM-DD on the GMT programme calendar.
+  const now = Date.now();
+  const dates = [now, now - 86400000].map(ms => new Date(ms).toISOString().slice(0, 10));
+  const date = { in: dates };
+  res.set?.('Cache-Control', 'private, no-store');
   // Select the country's products before loading Result rows. A global Result
   // limit could otherwise hide a quiet country's entire history behind races
   // ingested for other markets.
   const [ecdPicks, nationalPicks] = await Promise.all([
     prisma.ecdPick.findMany({
-      where: { country },
+      where: { country, date },
       orderBy: { date: 'desc' },
       take: 300,
       select: { date: true, externalId: true },
     }),
     prisma.nationalPick.findMany({
-      where: { country },
+      where: { country, date },
       orderBy: { date: 'desc' },
       take: 300,
       select: { date: true, externalId: true, betType: true },
@@ -314,11 +319,11 @@ router.get('/history', optionalAuth, async (req, res) => {
     [...ecdPicks, ...nationalPicks].map((pick) => pick.externalId).filter(Boolean)
   )];
   const resultQuery = {
-    where: { race: { externalId: { in: relevantExternalIds } } },
+    where: { race: { date, externalId: { in: relevantExternalIds } } },
     orderBy: [{ race: { date: 'desc' } }, { createdAt: 'desc' }],
     take: 600,
     include: {
-      race: { include: { predictions: { orderBy: { createdAt: 'desc' }, take: 50 } } },
+      race: access.hasAccess ? { include: { predictions: { select: { createdAt: true, topPicks: true }, orderBy: { createdAt: 'desc' }, take: 50 } } } : true,
     },
   };
   const results = relevantExternalIds.length ? await prisma.result.findMany(resultQuery) : [];
@@ -329,9 +334,7 @@ router.get('/history', optionalAuth, async (req, res) => {
     ecdPicks.map((pick) => `${pick.date}:${pick.externalId}`)
   );
 
-  // Retry only dates whose expected official product report is actually
-  // absent or incomplete. Include picks without a Result so older pending
-  // dates do not disappear behind an arbitrary seven-date window.
+  // A page view can only trigger catch-up for these same two dates.
   const resultById = new Map(results.map((result) => [result.race.externalId, result]));
   const pendingDates = [];
   if (ecdProfile.verified) {
@@ -366,7 +369,7 @@ router.get('/history', optionalAuth, async (req, res) => {
   }
   triggerOfficialCatchup({
     country,
-    dates: [...new Set(pendingDates.filter(Boolean))].sort().reverse().slice(0, 30),
+    dates: dates.filter(day => pendingDates.includes(day)),
   });
 
   const history = results.map((r) => {
@@ -511,7 +514,7 @@ router.get('/history', optionalAuth, async (req, res) => {
     };
   }).filter(Boolean);
 
-  res.json({ country, history });
+  res.json({ country, history, dates });
 });
 
 // GET /races/:externalId/non-partants — live scratchings for a race, consumed

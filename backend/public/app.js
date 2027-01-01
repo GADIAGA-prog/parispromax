@@ -535,20 +535,40 @@ function openAuth(tab = 'login') {
   openDialog('#auth-dialog');
 }
 
+const sectionNames = {
+  'national-programme':'Nationale', ecd:'Courses ECD', publications:'Analyses',
+  resultats:'Résultats', abonnements:'Abonnements', guide:'Guide', contact:'Aide',
+  securite:'Sécurité', espace:'Mon espace', 'android-update':'Application Android',
+};
+const homeTitle = document.title;
 function revealHashDisclosure() {
-  const id = String(window.location.hash || '').replace(/^#/, '');
-  if (!id || id === 'accueil' || id === 'courses-du-jour') $('#rubriques').hidden=true;
-  if (!id) return;
-  const target = document.getElementById(id);
-  if (target && $('#rubriques').contains(target) && $('#rubriques').hidden) {
-    $('#rubriques').hidden=false;
-    requestAnimationFrame(()=>target.scrollIntoView({block:'start'}));
+  const id = location.hash.slice(1);
+  const target = document.getElementById(id === 'courses' ? 'courses-du-jour' : id);
+  const page = target?.closest('#rubriques > section');
+  const home = !page || (page.id==='espace' && !state.token);
+  $('#rubriques').hidden = home;
+  $('#front').hidden = !home;
+  $$('#rubriques > section').forEach(el => el.hidden = home || el!==page);
+  $$('.pp-nav a, #topline a').forEach(link=>{
+    if (!home && document.getElementById(link.hash.slice(1))?.closest('#rubriques > section')===page) {
+      link.setAttribute('aria-current','page');
+    } else link.removeAttribute('aria-current');
+  });
+  document.title=home?homeTitle:sectionNames[page.id]+' · ParisPromax';
+  if (page?.id==='espace' && !state.token) openAuth('login');
+  if (page?.id==='contact') {
+    $('.community-disclosure').open=true;
+    void loadReviewSummary();
   }
-  if (!target) return;
-  const disclosure = target.matches('details')
-    ? target
-    : target.closest('details') || $('details', target);
-  if (disclosure) disclosure.open = true;
+  if (page?.id==='resultats') {
+    if (id==='prediction-performance') $('.performance-disclosure').open=true;
+    void loadResults();
+  }
+  if (page?.id==='ecd' && id==='race-detail' && state.selectedRaceId) {
+    requestAnimationFrame(()=>target.scrollIntoView({block:'start'}));
+  } else if (target?.id==='courses-du-jour' || id==='prediction-performance') {
+    requestAnimationFrame(()=>target.scrollIntoView({block:'start'}));
+  } else window.scrollTo({top:0,behavior:'instant'});
 }
 
 function passwordPolicyState(value) {
@@ -1208,6 +1228,7 @@ function renderRaces() {
 
 function renderResults() {
   const grid = $('#results-grid');
+  state.results=recentResults(state.results);
   const visibleResults = state.results.filter((result) => state.resultCategory === 'ecd'
     ? result.isEcd || result.category === 'ecd'
     : result.category === 'national');
@@ -1254,23 +1275,44 @@ function renderResults() {
   }).join('');
 
   $$('[data-result-race]', grid).forEach((button) => button.addEventListener('click', async () => {
+    openSection('race-detail');
     await selectRace(button.dataset.resultRace, state.resultCategory);
     $('.race-workspace').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }));
 }
 
+let resultsSequence=0;
+let resultsKey='';
+let resultsAt=0;
+function recentResults(rows, now=Date.now()) {
+  const days=[now,now-86400000].map(time=>new Date(time).toISOString().slice(0,10));
+  return rows.filter(item=>days.includes(item.date));
+}
 async function loadResults(silent = false) {
+  const key=state.nationalCountry+'/' + (state.token || '') + '/' + new Date().toISOString().slice(0,10);
+  if (resultsKey===key && Date.now()-resultsAt<60000) {renderResults();return;}
+  const seq=++resultsSequence;
+  const country=state.nationalCountry;
+  const token=state.token;
   const grid = $('#results-grid');
   if (!silent) {
     grid.innerHTML = '<div class="result-placeholder"></div><div class="result-placeholder"></div><div class="result-placeholder"></div>';
   }
   try {
     const data = await api(`/races/history?country=${encodeURIComponent(state.nationalCountry)}`);
-    state.results = data.history || [];
+    if (seq!==resultsSequence || country!==state.nationalCountry || token!==state.token) return;
+    resultsKey=key;
+    resultsAt=Date.now();
+    state.results=recentResults(data.history || []);
+    if (!state.results.some(item=>state.resultCategory==='ecd'?item.isEcd||item.category==='ecd':item.category==='national') && state.results[0]) {
+      state.resultCategory=state.results[0].category==='national'?'national':'ecd';
+    }
     if(front.view==='history')showFrontList();
     renderResults();
     $('#results-updated').textContent = `Dernière vérification : ${new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' }).format(new Date())}`;
   } catch (error) {
+    if (seq!==resultsSequence || country!==state.nationalCountry || token!==state.token) return;
+    if(front.view==='history')$('#front-list').textContent='Résultats momentanément indisponibles.';
     if (!silent) {
       grid.innerHTML = `<div class="results-empty"><strong>Résultats momentanément indisponibles</strong><p>${escapeHtml(error.message)}</p></div>`;
     }
@@ -1337,6 +1379,7 @@ function renderSuccessRate(stats = null, error = null) {
 }
 
 async function loadSuccessRate() {
+  if (!$('.performance-disclosure').open || $('#resultats').hidden) return;
   try {
     state.successStats = await api(
       `/stats/success-rate?country=${encodeURIComponent(state.nationalCountry)}`,
@@ -1471,10 +1514,8 @@ function renderNotificationUi() {
     markNotificationsRead([button.dataset.notificationId]);
     closeDialogs();
     const raceId = button.dataset.notificationRace;
-    if (raceId) await selectRace(raceId);
-    const target = $(button.dataset.notificationTarget);
-    if (target && $('#rubriques').contains(target)) $('#rubriques').hidden=false;
-    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (raceId) return openFrontRace({race:{id:raceId},kind:'ecd'});
+    openSection(button.dataset.notificationTarget.slice(1));
   }));
 }
 
@@ -1753,6 +1794,7 @@ async function loadNationalSpotlight() {
     setupNationalBudget(node);
     const button = $('[data-national-race]', node);
     if (button) button.addEventListener('click', async () => {
+      openSection('race-detail');
       await selectRace(button.dataset.nationalRace, 'national');
       $('.race-workspace').scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
@@ -1795,7 +1837,8 @@ function renderFront() {
 function showFrontList() {
   const list = $('#front-list');
   const results = front.view==='history';
-  const rows = results ? state.results.filter(item=>item.winners?.length) :
+  $('#front-period').hidden=!results;
+  const rows = results ? recentResults(state.results).filter(item=>item.winners?.length) :
     front.entries.filter(item=>front.view==='all'||item.kind===front.view);
   const nodes=rows.map(item=>{
     const button = document.createElement('button');
@@ -1823,13 +1866,12 @@ function showFrontList() {
 function openSection(id) {
   const target=document.getElementById(id);
   if(!target)return;
-  if($('#rubriques').contains(target)) $('#rubriques').hidden=false;
+
   if(location.hash!== '#'+id) location.hash=id;
   else target.scrollIntoView({block:'start'});
 }
 function openFrontRace(item){
   if (!item) return;
-  $('#rubriques').hidden=false;
   openSection('race-detail');
   void selectRace(item.race.id,item.kind);
 }
@@ -1853,6 +1895,7 @@ function bindFront() {
   $('#front-open').onclick=()=>openFrontRace(front.entries[front.current]);
   $$('#front [data-view]').forEach(button=>button.onclick=()=>{
     front.view=button.dataset.view;
+    if(front.view==='history')void loadResults();
     $$('#front [data-view]').forEach(node=>node.setAttribute('aria-pressed',String(node===button)));
     showFrontList();
   });
@@ -1865,7 +1908,10 @@ function bindFront() {
     const link=event.target.closest('a[href^="#"]');
     if(!link)return;
     const target=document.getElementById(link.hash.slice(1));
-    if(target && $('#rubriques').contains(target)) $('#rubriques').hidden=false;
+    if(target && link.hash===location.hash) {
+      event.preventDefault();
+      revealHashDisclosure();
+    }
   });
 }
 
@@ -2178,7 +2224,7 @@ async function refreshMe() {
   if (!state.token) {
     renderSession();
     renderResults();
-    return loadNationalSpotlight();
+    return;
   }
   try {
     state.me = await api('/me');
@@ -2191,6 +2237,8 @@ async function refreshMe() {
   }
   renderSession();
   renderResults();
+  if(!$('#resultats').hidden || front.view==='history')void loadResults();
+  if(location.hash==='#espace')revealHashDisclosure();
   await loadNationalSpotlight();
 }
 
@@ -2203,6 +2251,9 @@ function renderSession() {
   $('#espace').classList.toggle('hidden', !loggedIn);
   buildMemberNotifications();
   if (!loggedIn) {
+    resultsKey='';
+    state.results=state.results.map(({id,raceId,track,race,number,date,winners,category,isEcd,arrivalComplete,officialResultStatus})=>({id,raceId,track,race,number,date,winners,category,isEcd,arrivalComplete,officialResultStatus}));
+    renderResults();
     $('#referral-link').value = '';
     $('#contact-referral-link').value = '';
     state.dailyPublication = null;
@@ -2487,6 +2538,20 @@ async function submitReviewForm(form) {
 function bindEvents() {
   prepareSiteShareLinks();
   window.addEventListener('hashchange', revealHashDisclosure);
+  $('.performance-disclosure').addEventListener('toggle',()=>void loadSuccessRate());
+  const refreshVisible=()=>{
+    if (document.hidden) return;
+    if (!$('#resultats').hidden || front.view==='history') {
+      renderResults();
+      if(front.view==='history')showFrontList();
+      void loadResults(true);
+    }
+  };
+  document.addEventListener('visibilitychange',refreshVisible);
+  function midnight() {
+    setTimeout(()=>{resultsKey='';refreshVisible();midnight();},86400000-Date.now()%86400000+200);
+  }
+  midnight();
   $$('[data-password-toggle]').forEach((button) => button.addEventListener('click', () => togglePasswordVisibility(button)));
   const registerPassword = $('#register-password');
   if (registerPassword) {
@@ -2592,7 +2657,7 @@ function bindEvents() {
     updateHeroRace();
     localStorage.setItem('ppm_quinte_country', state.nationalCountry);
     loadRaces()
-      .then(() => Promise.all([loadResults(), loadSuccessRate()]))
+      .then(() => {if(!$('#resultats').hidden || front.view==='history') void loadResults(); void loadSuccessRate();})
       .catch(() => {});
   });
   $('#logout-button').addEventListener('click', logout);
@@ -2628,6 +2693,9 @@ function bindEvents() {
     if (event.key === 'Escape' && !$('#chatbox').classList.contains('hidden')) setChatboxOpen(false);
   });
   const menuButton = $('#menu-button');
+  const closeMenu=()=>{ $('#mobile-nav').classList.add('hidden');menuButton.setAttribute('aria-expanded','false'); };
+  document.addEventListener('click',event=>{ if(!menuButton.contains(event.target))closeMenu(); });
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')closeMenu();});
   menuButton.addEventListener('click', () => {
     const open = $('#mobile-nav').classList.toggle('hidden') === false;
     menuButton.setAttribute('aria-expanded', String(open));
@@ -2658,10 +2726,11 @@ async function boot() {
   try { await loadCatalogs(); }
   catch (error) { toast(`Configuration indisponible : ${error.message}`); }
   await loadRaces();
-  await Promise.all([loadResults(), refreshMe(), loadReviewSummary(), loadSuccessRate()]);
+  await refreshMe();
   window.setInterval(() => {
     if (document.visibilityState === 'visible') {
-      loadRaces().then(() => Promise.all([loadResults(true), loadSuccessRate()])).catch(() => {});
+      void loadRaces().catch(() => {});
+      if(!$('#resultats').hidden || front.view==='history') void loadResults(true);
     }
   }, 120000);
   applyReferralInvitation();

@@ -1,10 +1,11 @@
-const CACHE_NAME = 'parispromax-shell-20270101-3';
+const CACHE_NAME = 'parispromax-shell-20270101-4';
 const CORE_ASSETS = [
   '/',
   '/manifest.webmanifest',
-  '/styles.css?v=20270101-3',
-  '/app.js?v=20270101-3',
+  '/styles.css?v=20270101-4',
+  '/app.js?v=20270101-4',
   '/assets/logo-emblem-128.png',
+  '/relief.css?v=20270101-4',
   '/title.woff',
   '/manrope.woff',
   '/assets/pwa-icon-192.png',
@@ -52,6 +53,7 @@ self.addEventListener('fetch', (event) => {
   if (
     url.pathname.startsWith('/assets/') ||
     url.pathname === '/styles.css' ||
+    url.pathname === '/relief.css' ||
     url.pathname === '/app.js' ||
     url.pathname === '/manifest.webmanifest'
   ) {

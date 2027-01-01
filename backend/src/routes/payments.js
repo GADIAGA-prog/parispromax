@@ -771,11 +771,13 @@ router.post('/pawapay/webhook', async (req, res) => {
 
 // GET /payments/return — user is redirected here after paying.
 router.get('/return', (req, res) => {
-  res.send(
-    '<html><body style="background:#0f172a;color:#f8fafc;font-family:sans-serif;text-align:center;padding-top:60px">' +
-      '<h2>Merci !</h2><p>Votre paiement est en cours de validation.</p>' +
-      '<p>Vous pouvez revenir dans l\'application ParisPromax.</p></body></html>'
-  );
+  res.send(`<!doctype html><html lang="fr"><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Validation du paiement · ParisPromax</title><link rel="stylesheet" href="/relief.css?v=20270101-4"></head>
+    <body class="pp-document"><header><a href="/"><img src="/assets/logo-emblem-128.png" width="44" height="44" alt="">PARISPRO<i>MAX</i></a></header>
+    <main class="wrap"><h1>Paiement en cours de validation</h1>
+    <p>Vous pouvez revenir dans l’application ParisPromax et vérifier votre accès dans votre espace.</p>
+    <a class="pp-return" href="/#espace">Mon espace →</a> <a href="/">Accueil</a></main></body></html>`);
 });
 
 // --- MOCK checkout (only when no provider is configured, and NEVER in prod) --

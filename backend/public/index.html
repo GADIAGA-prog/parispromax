@@ -28,7 +28,8 @@
   <link rel="icon" href="/assets/logo-emblem-128.png" />
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
   <link rel="manifest" href="/manifest.webmanifest?v=20260722-1" />
-  <link rel="stylesheet" href="/styles.css?v=20270101-3" />
+  <link rel="stylesheet" href="/styles.css?v=20270101-4" />
+  <link rel="stylesheet" href="/relief.css?v=20270101-4" />
   <title>ParisPromax | Pronostics PMU Burkina Faso et résultats</title>
   <script type="application/ld+json">
   {
@@ -93,6 +94,7 @@
       <a href="#resultats">Résultats</a>
     </nav>
     <div class="header-actions">
+      <button type="button" id="menu-button" aria-controls="mobile-nav" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button>
       <button class="button button-ghost" type="button" data-open-auth="login">Connexion</button>
       <a class="lime" href="#abonnements">Voir les offres →</a>
       <button class="notification-button hidden" type="button" data-open-notifications aria-label="Ouvrir les notifications" aria-haspopup="dialog" aria-controls="notification-dialog">
@@ -102,7 +104,7 @@
       <button class="button button-primary hidden" id="account-button" type="button">Mon espace</button>
     </div>
     </div>
-    <button class="menu-button" id="menu-button" type="button" aria-label="Ouvrir le menu" aria-expanded="false">☰</button>
+
   </header>
 
   <nav class="mobile-nav hidden" id="mobile-nav" aria-label="Navigation mobile">
@@ -115,7 +117,7 @@
     </div>
     <button class="mobile-signup-cta" type="button" data-open-auth="register">Créer un compte</button>
     <button class="mobile-login-cta" type="button" data-open-auth="login">Connexion</button>
-    <a href="#courses-du-jour">Courses</a><a href="#publications">Pronostics</a><a href="#quinte-pays">Nationale</a><a href="#abonnements">Abonnements</a>
+    <a href="#courses-du-jour">Courses</a><a href="#publications">Pronostics</a><a href="#quinte-pays">Nationale</a><a href="#abonnements">Abonnements</a><a href="#resultats">Résultats</a><a href="#ecd">ECD</a><a href="#contact">Aide</a>
   </nav>
 
   <main>
@@ -150,18 +152,22 @@
             <button type="button" data-view="ecd" aria-pressed="false">ECD</button>
             <button type="button" data-view="history" aria-pressed="false">Résultats</button>
           </div>
+          <p id="front-period" hidden>Aujourd’hui et hier · GMT +0</p>
           <div id="front-list" aria-live="polite">Chargement…</div>
         </section>
         <aside class="blue">
           <div class="label">Espace abonné</div>
           <h2>La course<br>en détail</h2>
-          <p>Consultez les fiches des partants, les analyses et les archives sur le web et sur Android.</p>
+          <p>Consultez les fiches des partants, les analyses et les résultats sur le web et sur Android.</p>
           <div class="price"><span id="hero-offer"></span> <small id="offer-unit"></small></div>
           <a class="lime" href="#abonnements">Découvrir la formule →</a>
         </aside>
       </div>
     </div>
     <div id="rubriques" hidden>
+      <nav class="pp-nav" aria-label="Rubriques">
+        <a href="#accueil">← Accueil</a><a href="#quinte-pays">Nationale</a><a href="#ecd">ECD</a><a href="#publications">Analyses</a><a href="#resultats">Résultats</a><a href="#abonnements">Offres</a><a href="#guide">Guide</a><a href="#contact">Aide</a>
+      </nav>
     <section class="section today-section" id="national-programme">
       <nav class="course-type-nav" aria-label="Types de courses du jour">
         <a class="active" href="#publications">Tableau des pronostics</a><a href="#quinte-pays">Nationale</a>
@@ -229,7 +235,7 @@
       </figure>
       <div class="section-heading reveal">
         <div><span class="section-kicker">ARRIVÉES OFFICIELLES</span><h2>Résultats, tickets gagnants et gains.</h2></div>
-        <p>Comparez l’arrivée et les rapports officiels avec le pronostic ParisPromax archivé avant la course.</p>
+        <p>Aujourd’hui et hier uniquement · GMT +0. Comparez les arrivées officielles aux pronostics publiés avant le départ.</p>
       </div>
       <details class="performance-disclosure">
         <summary>Voir la performance passée des pronostics</summary>
@@ -402,7 +408,7 @@
 
   <footer>
     <div class="pp-foot">ParisPromax &nbsp; / &nbsp; ISIF Consulting &nbsp; · &nbsp; 18+ &nbsp; · &nbsp; Aucun jeu ni pari n’est effectué sur ParisPromax. Les pronostics ne garantissent aucun gain.
-      <div class="pp-links"><button type="button" data-open-auth="register">Créer un compte</button> <a href="#abonnements">Abonnements</a> <a href="#guide">Guide</a> <a href="#contact">Contact</a>
+      <div class="pp-links"><a href="#securite">Sécurité</a><a href="#android-update">Android</a><button type="button" data-open-auth="register">Créer un compte</button> <a href="#abonnements">Abonnements</a> <a href="#guide">Guide</a> <a href="#contact">Contact</a>
         <button class="chat-launcher" id="chat-toggle" type="button" aria-label="Ouvrir l’aide ParisPromax" aria-expanded="false" aria-controls="chatbox"><span aria-hidden="true">💬</span><b>Aide</b></button>
 <details><summary>Plus</summary>
       <nav class="race-shortcuts" aria-label="Accès rapides">
@@ -540,6 +546,6 @@
   </aside>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="/app.js?v=20270101-3" defer></script>
+  <script src="/app.js?v=20270101-4" defer></script>
 </body>
 </html>
