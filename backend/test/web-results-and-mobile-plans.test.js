@@ -106,11 +106,11 @@ test('la fenêtre de paiement reste lisible après le passage du site au thème 
   assert.match(finalContrastLayer, /\.modal \{[\s\S]*--text: #14212b;[\s\S]*background: #ffffff;/);
   assert.match(finalContrastLayer, /\.form-stack input,[\s\S]*color: #14212b;[\s\S]*background: #f7f9fa;/);
   assert.match(finalContrastLayer, /\.operator-chip\.active \{[\s\S]*background: #eaf7f1;/);
-  assert.match(html, /styles\.css\?v=20270101-2/);
-  assert.match(html, /app\.js\?v=20270101-2/);
-  assert.match(serviceWorker, /parispromax-shell-20270101-2/);
-  assert.match(serviceWorker, /styles\.css\?v=20270101-2/);
-  assert.match(serviceWorker, /app\.js\?v=20270101-2/);
+  assert.match(html, /styles\.css\?v=20270101-3/);
+  assert.match(html, /app\.js\?v=20270101-3/);
+  assert.match(serviceWorker, /parispromax-shell-20270101-3/);
+  assert.match(serviceWorker, /styles\.css\?v=20270101-3/);
+  assert.match(serviceWorker, /app\.js\?v=20270101-3/);
 });
 
 test('les règles responsive finales couvrent tablette et téléphone', () => {
@@ -168,14 +168,14 @@ test('la navigation web expose les quatre parcours prioritaires', () => {
   const desktopNavigation = html.match(/<nav class="desktop-nav"[\s\S]*?<\/nav>/)?.[0] || '';
   const mobileNavigation = html.match(/<nav class="mobile-nav[\s\S]*?<\/nav>/)?.[0] || '';
 
-  [desktopNavigation, mobileNavigation].forEach((navigation) => {
-    assert.match(navigation, /href="#courses-du-jour">Courses/);
-    assert.match(navigation, /href="#publications">Pronostics/);
-    assert.match(navigation, /href="#quinte-pays">Nationale/);
-    assert.match(navigation, /href="#abonnements">Abonnements/);
-    assert.doesNotMatch(navigation, /href="#resultats"|href="#contact"/);
-  });
-  assert.equal((desktopNavigation.match(/<a /g) || []).length, 4);
+  assert.match(desktopNavigation, /href="#courses-du-jour">Programme/);
+  assert.match(desktopNavigation, /href="#publications">Analyses/);
+  assert.match(desktopNavigation, /href="#resultats">Résultats/);
+  assert.equal((desktopNavigation.match(/<a /g) || []).length, 3);
+  for (const target of ['courses-du-jour','publications','quinte-pays','abonnements']) {
+    assert.ok(mobileNavigation.includes('href="#'+target+'"'));
+  }
+  assert.match(html, /<header[\s\S]*href="#abonnements">Voir les offres/);
 
   // L’application conserve ses quatre onglets utiles, avec Compte à la place de Contact.
   assert.match(navigator, /name="Courses du jour"/);
@@ -239,24 +239,12 @@ test('le header ne duplique plus le bouton Android du bandeau rouge', () => {
   assert.match(styles, /@media \(max-width: 1180px\)[\s\S]*\.site-header \{ grid-template-columns: minmax\(0, 1fr\) auto;/);
 });
 
-test('un bandeau rouge anime rappelle la derniere version Android a chaque visite', () => {
+test('le téléchargement Android reste accessible dans le pied de page', () => {
   assert.equal((html.match(/data-android-download-banner/g) || []).length, 1);
-  const bannerStart = html.indexOf('<a class="android-download-banner"');
-  const bannerEnd = html.indexOf('</a>', bannerStart);
-  assert.notEqual(bannerStart, -1);
-  assert.notEqual(bannerEnd, -1);
-
-  const openingTag = html.slice(bannerStart, html.indexOf('>', bannerStart) + 1);
-  const banner = html.slice(bannerStart, bannerEnd);
-  assert.doesNotMatch(openingTag, /\bhidden\b|aria-hidden="true"/);
-  assert.match(banner, /href="\/download\/android"/);
-  assert.match(banner, /Derni&egrave;re version Android/);
-  assert.match(banner, /T&eacute;l&eacute;charger maintenant/);
-  assert.match(styles, /\.android-download-banner \{[\s\S]{0,900}position: fixed;[\s\S]{0,900}background: #b42318;[\s\S]{0,900}animation: android-download-attention 1\.6s ease-in-out infinite;/);
-  assert.match(styles, /@keyframes android-download-attention/);
-  assert.match(styles, /body \{ padding-top: 44px; \}/);
-  assert.match(styles, /\.site-header \{ top: 44px; \}/);
-  assert.match(styles, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*\.android-download-banner \{ background: #b42318; animation: none; \}/);
+  const footer = html.slice(html.indexOf('<footer>'),html.indexOf('</footer>'));
+  assert.match(footer, /data-android-download-banner href="\/download\/android"/);
+  assert.match(footer, /T&eacute;l&eacute;charger maintenant/);
+  assert.match(styles, /\.pp-links \.android-download-banner\{position:static/);
 });
 
 test('Android permet de partager le lien officiel de l’application', () => {
