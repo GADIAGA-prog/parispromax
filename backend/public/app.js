@@ -537,8 +537,13 @@ function openAuth(tab = 'login') {
 
 function revealHashDisclosure() {
   const id = String(window.location.hash || '').replace(/^#/, '');
+  if (!id || id === 'accueil' || id === 'courses-du-jour') $('#rubriques').hidden=true;
   if (!id) return;
   const target = document.getElementById(id);
+  if (target && $('#rubriques').contains(target) && $('#rubriques').hidden) {
+    $('#rubriques').hidden=false;
+    requestAnimationFrame(()=>target.scrollIntoView({block:'start'}));
+  }
   if (!target) return;
   const disclosure = target.matches('details')
     ? target
@@ -782,6 +787,8 @@ function renderCountrySelects() {
     `<option value="${escapeHtml(country.code)}">${escapeHtml(country.flag || '')} ${escapeHtml(country.name)}</option>`
   ).join('');
   nationalSelect.value = state.nationalCountry;
+  $('#front-select').innerHTML = nationalSelect.innerHTML;
+  $('#front-select').value = state.nationalCountry;
   renderCountryMarquee();
 }
 
@@ -797,7 +804,8 @@ function renderCountryMarquee() {
 
 function renderPlans() {
   const daily = state.plans.find(plan => Number(plan.days) === 1 && Number(plan.pricePromo) > 0);
-  $('#hero-offer').textContent = daily ? '1 jour · ' + formatFcfa(daily.pricePromo) : 'Voir les formules';
+  $('#hero-offer').textContent = daily ? formatFcfa(daily.pricePromo) : 'Formules';
+  $('#offer-unit').textContent = daily ? '/ 1 jour' : '';
   const featuredId = state.plans.some((plan) => plan.id === 'monthly') ? 'monthly' : state.plans[0]?.id;
   $('#plans-grid').innerHTML = state.plans.map((plan) => {
     const featured = plan.id === featuredId;
@@ -850,9 +858,9 @@ async function loadRaces() {
     }
     renderRaces();
     buildMemberNotifications();
-    updateHeroRace();
+    front.ecdError = false;
   } catch (error) {
-    updateHeroRace(true);
+    front.ecdError = true;
     list.innerHTML = `<div class="empty-state"><p>${escapeHtml(error.message)}</p></div>`;
   } finally {
     await loadNationalSpotlight();
@@ -1259,6 +1267,7 @@ async function loadResults(silent = false) {
   try {
     const data = await api(`/races/history?country=${encodeURIComponent(state.nationalCountry)}`);
     state.results = data.history || [];
+    if(front.view==='history')showFrontList();
     renderResults();
     $('#results-updated').textContent = `Dernière vérification : ${new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' }).format(new Date())}`;
   } catch (error) {
@@ -1464,6 +1473,7 @@ function renderNotificationUi() {
     const raceId = button.dataset.notificationRace;
     if (raceId) await selectRace(raceId);
     const target = $(button.dataset.notificationTarget);
+    if (target && $('#rubriques').contains(target)) $('#rubriques').hidden=false;
     if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }));
 }
@@ -1700,6 +1710,8 @@ async function loadNationalSpotlight() {
     const race = nationalRace || fallbackQuinte();
     const game = data.game || null;
     state.nationalGame = game;
+    front.national=nationalRace;
+    front.date=data.date || nationalRace?.date;
     state.nationalRaceId = nationalRace?.id || null;
     renderDailyPublication({ nationalRace });
     const gameGuide = renderNationalGameGuide(game);
@@ -1745,39 +1757,116 @@ async function loadNationalSpotlight() {
       $('.race-workspace').scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   } catch (error) {
+    front.national=null;
     node.innerHTML = `<div class="national-empty"><strong>Programme momentanément indisponible</strong><p>${escapeHtml(error.message)}</p></div>`;
-  }
+  } finally { updateHeroRace(front.ecdError); }
 }
 
-let heroRequest = 0;
-async function updateHeroRace(unavailable = false) {
-  const request = ++heroRequest;
-  const first = unavailable ? null : firstRace();
-  const runners = $('#hero-runners');
-  const preview = $('#selection-preview');
-  runners.hidden = true;
-  preview.replaceChildren();
-  const date = dateLabel(state.raceDate);
-  $('#hero-race-status').textContent = first?.race.isQuinte ? 'Quinté+' : 'Programme';
-  $('#hero-race-time').textContent = first ? [date, first.race.time].filter(Boolean).join(' · ') : '';
-  $('#hero-track').textContent = first?.track.name || '';
-  $('#hero-race').textContent = first?.race.name || 'Programme des courses';
-  if (!first) {
-    $('#hero-meta').textContent = unavailable ? 'Programme momentanément indisponible.' : 'En attente de la publication des courses.';
-    return;
+const front = { entries: [], current: 0, view: 'all', national: null, date: null };
+function frontEntry(race, track, kind) {
+  const venue = String(track || '').replace(/^hippodrome (?:de |d[’'])?/i, '');
+  const discipline = raceDiscipline(race).toLocaleLowerCase('fr');
+  return {race, kind, venue, discipline:discipline.charAt(0).toUpperCase()+discipline.slice(1),
+    code:raceReference(race).replace(/(\d)C/,'$1 C'),
+    time:String(race.time || '').replace(/\s*GMT\s*\+?0+\s*$/i,'')};
+}
+function renderFront() {
+  const entry = front.entries[front.current];
+  const count = front.entries.length;
+  const pad = n => String(n).padStart(2,'0');
+  $('#front-index').textContent = count ? pad(front.current+1)+' / '+pad(count) : '';
+  $$('#front .arrows button').forEach(button=>button.disabled=count<2);
+  $('#front-open').disabled = !entry;
+  const { race, kind, venue, discipline, code, time } = entry || {};
+  const title = $('#hero-race');
+  const words = String(race?.name || 'Programme des courses').trim().split(/\s+/);
+  const prefix = words.join(' ').match(/^prix (?:de (?:la |l[’'])?|des |du )/i);
+  const split = prefix && words.length>2 ? Math.min(words.length-1,prefix[0].trim().split(' ').length) : Math.ceil(words.length/2);
+  const accent = document.createElement('span');
+  accent.textContent=words.slice(split).join(' ');
+  title.replaceChildren(words.slice(0,split).join(' ')+' ',accent);
+  title.style.fontSize = title.textContent.length > 32 ? 'clamp(32px, 5vw, 66px)' : '';
+  $('#front-label').textContent = entry ? [kind==='national'?'Nationale':'ECD',code,time].filter(Boolean).join('  /  ') : 'ParisPromax';
+  $('#hero-meta').textContent = entry ? [venue,discipline,race.distance,race.runners && race.runners+' partants'].filter(Boolean).join(' · ') : 'Programme en attente de publication.';
+  $('#front-picture').src='/assets/race-'+(!front.current?'finish':discipline?.includes('Trot')?'harness':'flat')+'.jpg';
+  $('#front-picture').alt='Illustration de course hippique';
+  $('#front-day').textContent = (kind==='national'?front.date:state.raceDate) ? dateLabel(kind==='national'?front.date:state.raceDate) : 'Programme du jour';
+}
+function showFrontList() {
+  const list = $('#front-list');
+  const results = front.view==='history';
+  const rows = results ? state.results.filter(item=>item.winners?.length) :
+    front.entries.filter(item=>front.view==='all'||item.kind===front.view);
+  const nodes=rows.map(item=>{
+    const button = document.createElement('button');
+    button.type='button';
+    button.className='race';
+    const left = results ? dateLabel(item.date) : item.time;
+    const code = results ? raceReference(item) : item.code;
+    const name = results ? item.race : item.race.name;
+    const sub = results ? 'Arrivée · '+item.winners.join(' – ') :
+      [item.venue,item.discipline,item.race.distance].filter(Boolean).join(' · ');
+    button.innerHTML='<time>'+escapeHtml(left||'—')+'</time>'+(code?'<span class="code">'+escapeHtml(code)+'</span>':'')+
+      '<span>'+escapeHtml(name||'Course')+'<small>'+escapeHtml(sub)+'</small></span><span class="right">→</span>';
+    button.onclick=()=>{
+      if(results){
+        state.resultCategory=item.category==='national'?'national':'ecd';
+        renderResults();
+        openSection('resultats');
+      } else openFrontRace(item);
+    };
+    return button;
+  });
+  list.replaceChildren(...nodes);
+  if (!nodes.length) list.textContent=results?'Aucune arrivée officielle disponible.':'Programme en attente de publication.';
+}
+function openSection(id) {
+  const target=document.getElementById(id);
+  if(!target)return;
+  if($('#rubriques').contains(target)) $('#rubriques').hidden=false;
+  if(location.hash!== '#'+id) location.hash=id;
+  else target.scrollIntoView({block:'start'});
+}
+function openFrontRace(item){
+  if (!item) return;
+  $('#rubriques').hidden=false;
+  openSection('race-detail');
+  void selectRace(item.race.id,item.kind);
+}
+function updateHeroRace(unavailable=false) {
+  const old=front.entries[front.current];
+  const entries = front.national?.id ? [frontEntry(front.national,front.national.track,'national')] : [];
+  if(!unavailable) for(const track of state.racetracks) for(const race of track.races||[]) {
+    if(race.id) entries.push(frontEntry(race,track.name,'ecd'));
   }
-  const { race } = first;
-  $('#hero-meta').textContent = [raceReference(race), raceDiscipline(race), race.distance,
-    race.runners && race.runners + ' partants'].filter(Boolean).join(' · ');
-  try {
-    const detail = await api('/races/' + encodeURIComponent(race.id), { auth: false });
-    if (request !== heroRequest) return;
-    const horses = (detail.horses || []).slice(0, 3);
-    preview.innerHTML = horses.map(horse => `<div class="pick">
-      <span>${escapeHtml(horse.number)}</span><div><strong>${escapeHtml(horse.name)}</strong></div><b>${escapeHtml(horse.odds ?? '—')}</b>
-    </div>`).join('');
-    runners.hidden = !horses.length;
-  } catch (_) { /* Le programme reste lisible sans les cotes. */ }
+  front.entries=entries;
+  front.current=Math.max(0,entries.findIndex(item=>item.kind===old?.kind && item.race.id===old?.race.id));
+  $('#front-country').textContent=countryDetails(state.nationalCountry).name.toUpperCase();
+  renderFront();
+  showFrontList();
+}
+function bindFront() {
+  $$('#front .arrows button').forEach((b,i)=>b.onclick=()=>{
+    const n=front.entries.length;
+    if(n){front.current=(front.current+n+(i?1:-1))%n;renderFront();}
+  });
+  $('#front-open').onclick=()=>openFrontRace(front.entries[front.current]);
+  $$('#front [data-view]').forEach(button=>button.onclick=()=>{
+    front.view=button.dataset.view;
+    $$('#front [data-view]').forEach(node=>node.setAttribute('aria-pressed',String(node===button)));
+    showFrontList();
+  });
+  $('#front-select').onchange=e=>{
+    const other=$('#quinte-country');
+    other.value=e.target.value;
+    other.dispatchEvent(new Event('change'));
+  };
+  document.addEventListener('click',event=>{
+    const link=event.target.closest('a[href^="#"]');
+    if(!link)return;
+    const target=document.getElementById(link.hash.slice(1));
+    if(target && $('#rubriques').contains(target)) $('#rubriques').hidden=false;
+  });
 }
 
 function findRace(id) {
@@ -2496,6 +2585,11 @@ function bindEvents() {
   $('#refresh-races').addEventListener('click', loadRaces);
   $('#quinte-country').addEventListener('change', (event) => {
     state.nationalCountry = event.target.value;
+    $('#front-select').value=state.nationalCountry;
+    front.national=null;
+    state.results=[];
+    state.racetracks=[];
+    updateHeroRace();
     localStorage.setItem('ppm_quinte_country', state.nationalCountry);
     loadRaces()
       .then(() => Promise.all([loadResults(), loadSuccessRate()]))
@@ -2557,6 +2651,7 @@ async function boot() {
     if (label) label.textContent = 'ParisPromax ' + release.version + ' (version ' + release.versionCode + ') est disponible. Téléchargez le fichier APK pour mettre à jour votre application.';
   }).catch(() => {});
   bindEvents();
+  bindFront();
   revealHashDisclosure();
   startRaceCarousels();
   renderCountryMarquee();
