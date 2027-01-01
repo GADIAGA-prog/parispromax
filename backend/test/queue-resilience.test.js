@@ -94,7 +94,16 @@ test("le worker n'est jamais construit lorsque Redis est indisponible", async ()
   assert.equal(logger.warnings.length, 1);
 });
 
-test('le worker démarre seulement après une sonde Redis réussie', async () => {
+for (const [setting, expected] of [[undefined, 1], ['4', 4], ['99', 1]]) {
+test('le worker démarre après validation Redis, concurrence ' + (setting ?? 'par défaut'), async (t) => {
+  const previous = process.env.PPM_WORKER_CONCURRENCY;
+  t.after(async () => {
+    if (previous === undefined) delete process.env.PPM_WORKER_CONCURRENCY;
+    else process.env.PPM_WORKER_CONCURRENCY = previous;
+    await stopPredictionWorker();
+  });
+  if (setting === undefined) delete process.env.PPM_WORKER_CONCURRENCY;
+  else process.env.PPM_WORKER_CONCURRENCY = setting;
   await stopPredictionWorker();
   const logger = silentLogger();
   const order = [];
@@ -137,11 +146,12 @@ test('le worker démarre seulement après une sonde Redis réussie', async () =>
 
   assert.deepEqual(order, ['probe', 'connection', 'worker']);
   assert.equal(worker.name, 'predictions');
-  assert.equal(worker.options.concurrency, 4);
+  assert.equal(worker.options.concurrency, expected);
 
   await stopPredictionWorker();
   assert.equal(worker.closed, true);
 });
+}
 
 test("l'enqueue retourne un mode dégradé au lieu de faire échouer le traitement", async () => {
   await stopPredictionWorker();

@@ -99,7 +99,7 @@ function buildSuccessRate(results, { now = () => new Date() } = {}) {
 
   for (const result of results || []) {
     const winners = parseJson(result.winners, []).map(Number).filter(Number.isFinite);
-    const evaluation = evaluationPicks(result);
+    const evaluation = result.evaluation ?? evaluationPicks(result);
     const picks = evaluation.picks;
     if (!winners.length || !picks.length) continue;
 

@@ -144,7 +144,7 @@ router.post('/register', ipLimitLogin, async (req, res) => {
       code: existingUser.passwordHash ? 'ACCOUNT_EXISTS' : 'LEGACY_ACCOUNT_SUPPORT_REQUIRED',
     });
   }
-  // Code de récupération : SEUL moyen autonome de réinitialiser le mot de passe
+  // Code personnel de secours pour réinitialiser le mot de passe
   // (pas de SMS/email). Renvoyé UNE fois en clair ; stocké haché.
   const recoveryCode = genRecoveryCode();
   let user;
@@ -190,6 +190,40 @@ router.post('/register', ipLimitLogin, async (req, res) => {
   });
 });
 
+const whatsapp = require('../services/whatsappRecovery').createRecovery({
+  store: require('../services/securityStore'),
+});
+router.get('/recovery-options', (_req, res) => {
+  res.set('Cache-Control', 'no-store').json({ whatsapp: whatsapp.enabled });
+});
+router.post('/recovery-whatsapp', ipLimitRecovery, (req, res) => {
+  if (!whatsapp.enabled) return res.status(503).json({ error: 'WhatsApp indisponible. Utilisez votre code personnel.' });
+  const phone = normalizePhone(req.body.phone, req.body.country);
+  if (!/^\+[1-9]\d{7,14}$/.test(phone)) return res.status(400).json({ error: 'Numéro invalide' });
+  res.status(202).json({ accepted: true });
+  // Same response for missing accounts, cooldown and delivery errors.
+  void prisma.user.findUnique({ where: { phone }, select: {
+    id: true, phone: true, authVersion: true, passwordHash: true,
+  } }).then(user => whatsapp.start(user)).catch(() => console.warn('[recovery] WhatsApp unavailable'));
+});
+router.post('/reset-password-whatsapp', ipLimitRecovery, async (req, res) => {
+  const phone = normalizePhone(req.body.phone, req.body.country);
+  const { newPassword, code } = req.body;
+  const reject = () => res.status(400).json({ error: 'Code incorrect ou expiré. Vérifiez le numéro et le code.' });
+  if (!whatsapp.enabled || !phone || !validPassword(newPassword)) return reject();
+  const user = await prisma.user.findUnique({ where: { phone } });
+  if (!await whatsapp.check(user, code).catch(() => false)) return reject();
+  const recoveryCode = genRecoveryCode();
+  const changed = await prisma.user.updateMany({
+    where: { id: user.id, phone, authVersion: user.authVersion },
+    data: { passwordHash: hashPassword(newPassword), recoveryCodeHash: hashRecoveryCode(recoveryCode),
+      authVersion: { increment: 1 } },
+  });
+  if (changed.count !== 1) return reject();
+  await pwdOk(phone);
+  res.set('Cache-Control', 'no-store').json({ recoveryCode });
+});
+
 // POST /auth/reset-password  { phone, recoveryCode, newPassword }
 // Réinitialisation AUTONOME (sans back-office) : le code de récupération remis
 // à l'inscription prouve la propriété du compte. Un nouveau code est généré et
@@ -217,7 +251,7 @@ router.post('/reset-password', ipLimitLogin, async (req, res) => {
 
   const recoveryCode = genRecoveryCode(); // rotation : l'ancien code est consommé
   const updated = await prisma.user.update({
-    where: { id: user.id },
+    where: { id: user.id, authVersion: user.authVersion },
     data: {
       passwordHash: hashPassword(newPassword),
       recoveryCodeHash: hashRecoveryCode(recoveryCode),

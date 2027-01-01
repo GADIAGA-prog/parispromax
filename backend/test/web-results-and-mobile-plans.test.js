@@ -106,11 +106,11 @@ test('la fenêtre de paiement reste lisible après le passage du site au thème 
   assert.match(finalContrastLayer, /\.modal \{[\s\S]*--text: #14212b;[\s\S]*background: #ffffff;/);
   assert.match(finalContrastLayer, /\.form-stack input,[\s\S]*color: #14212b;[\s\S]*background: #f7f9fa;/);
   assert.match(finalContrastLayer, /\.operator-chip\.active \{[\s\S]*background: #eaf7f1;/);
-  assert.match(html, /styles\.css\?v=20261231-1/);
-  assert.match(html, /app\.js\?v=20261231-1/);
-  assert.match(serviceWorker, /parispromax-shell-20261231-1/);
-  assert.match(serviceWorker, /styles\.css\?v=20261231-1/);
-  assert.match(serviceWorker, /app\.js\?v=20261231-1/);
+  assert.match(html, /styles\.css\?v=20270101-2/);
+  assert.match(html, /app\.js\?v=20270101-2/);
+  assert.match(serviceWorker, /parispromax-shell-20270101-2/);
+  assert.match(serviceWorker, /styles\.css\?v=20270101-2/);
+  assert.match(serviceWorker, /app\.js\?v=20270101-2/);
 });
 
 test('les règles responsive finales couvrent tablette et téléphone', () => {

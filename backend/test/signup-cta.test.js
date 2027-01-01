@@ -9,7 +9,7 @@ test("l'accueil priorise les courses et abonnements tout en gardant la création
   const heroActions = html.match(/<div class="hero-actions">([\s\S]*?)<\/div>/)?.[1] || '';
   const headerActions = html.match(/<div class="header-actions">([\s\S]*?)<\/div>/)?.[1] || '';
 
-  assert.match(heroActions, /href="#courses-du-jour">Voir les courses et pronostics/);
+  assert.match(heroActions, /href="#courses-du-jour">Voir le programme/);
   assert.match(heroActions, /href="#abonnements">Voir les abonnements/);
   assert.doesNotMatch(heroActions, /data-open-auth="register"/);
   assert.match(headerActions, /data-open-auth="register"/);

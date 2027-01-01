@@ -227,7 +227,7 @@ async function startPredictionWorker({
         if (result) broadcastPredictions(externalId, result);
         return { ok: true, externalId };
       },
-      { connection, concurrency: 4 }
+      { connection, concurrency: Number(process.env.PPM_WORKER_CONCURRENCY) === 4 ? 4 : 1 }
     );
 
     activeWorker = worker;

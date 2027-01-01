@@ -2,6 +2,7 @@ const express = require('express');
 const prisma = require('../db');
 const {
   activeRunnerCount,
+  evaluationPicks,
   buildSuccessRate,
   buildContextualSuccessRate,
 } = require('../services/successRate');
@@ -14,6 +15,8 @@ const SUCCESS_RATE_LIMIT = 2000;
 const SUCCESS_RATE_CACHE_MS = 15 * 1000;
 const SUCCESS_RATE_PICK_LIMIT = SUCCESS_RATE_LIMIT;
 const successRateCache = new Map();
+const inFlight = new Map();
+const PAGE_SIZE = 25;
 
 // GET /stats/success-rate — REAL measured hit rates from recorded Results.
 // Backward-compatible shape { sampleSize, hits, rate } (rate = #1 pick placed,
@@ -29,6 +32,15 @@ router.get('/success-rate', async (req, res) => {
     return res.json(cached.value);
   }
 
+  let work = inFlight.get(country);
+  if (!work) {
+    work = calculate(country, ecdProfile).finally(() => inFlight.delete(country));
+    inFlight.set(country, work);
+  }
+  return res.json(await work);
+});
+
+async function calculate(country, ecdProfile) {
   // Select the country's product contexts first. A global Result window made
   // one country's history depend on unrelated traffic and old backfills.
   const [ecdPicks, nationalPicks] = await Promise.all([
@@ -48,22 +60,13 @@ router.get('/success-rate', async (req, res) => {
   const relevantExternalIds = [...new Set(
     [...ecdPicks, ...nationalPicks].map((pick) => pick.externalId).filter(Boolean)
   )];
+  // Freeze the ordered ID window before loading large race histories.
   const results = relevantExternalIds.length
     ? await prisma.result.findMany({
         where: { race: { externalId: { in: relevantExternalIds } } },
         orderBy: [{ race: { date: 'desc' } }, { createdAt: 'desc' }],
         take: SUCCESS_RATE_LIMIT,
-        include: {
-          race: {
-            select: {
-              externalId: true,
-              date: true,
-              raw: true,
-              nonPartants: true,
-              predictions: { orderBy: { createdAt: 'desc' }, take: 50 },
-            },
-          },
-        },
+        select: { id: true },
       })
     : [];
   const ecdIds = new Set(ecdPicks.map((pick) => `${pick.date}:${pick.externalId}`));
@@ -75,7 +78,7 @@ router.get('/success-rate', async (req, res) => {
     unknownEcdRunnerCount: 0,
     unknownNationalGame: 0,
   };
-  const contextualResults = results.flatMap((result) => {
+  function contextsFor(result) {
     const identity = `${result.race.date}:${result.race.externalId}`;
     const contexts = [];
     if (ecdIds.has(identity)) {
@@ -129,7 +132,43 @@ router.get('/success-rate', async (req, res) => {
       }
     }
     return contexts;
-  });
+  }
+  const contextualResults = [];
+  for (let offset = 0; offset < results.length; offset += PAGE_SIZE) {
+    const ids = results.slice(offset, offset + PAGE_SIZE).map(row => row.id);
+    const page = await prisma.result.findMany({
+      where: { id: { in: ids } },
+      select: {
+        id: true, winners: true, predictionSnapshot: true, payouts: true,
+        race: { select: {
+          externalId: true, date: true, raw: true, nonPartants: true,
+          predictions: {
+            orderBy: { createdAt: 'desc' }, take: 50,
+            select: { createdAt: true, topPicks: true },
+          },
+        } },
+      },
+    });
+    const indexed = new Map(page.map(row => [row.id, row]));
+    for (const id of ids) {
+      const row = indexed.get(id);
+      if (!row) continue;
+      const contexts = contextsFor(row);
+      if (!contexts.length) continue;
+      const evaluated = evaluationPicks(row);
+      const evaluation = {
+        ...evaluated,
+        picks: evaluated.picks.map(({ number }) => ({ number })),
+      };
+      for (const entry of contexts) {
+        const { date, externalId, context, isEcd, rulesVerified, podiumSize } = entry.race;
+        contextualResults.push({
+          winners: entry.winners, evaluation,
+          race: { date, externalId, context, isEcd, rulesVerified, podiumSize },
+        });
+      }
+    }
+  }
   const measuredContexts = contextualResults.filter(
     (result) => buildSuccessRate([result]).sampleSize === 1
   );
@@ -164,8 +203,8 @@ router.get('/success-rate', async (req, res) => {
     },
   };
   successRateCache.set(country, { savedAt: Date.now(), value });
-  return res.json(value);
-});
+  return value;
+}
 
 // GET /stats/ltr-readiness — combien de courses TERMINÉES avec des lignes Runner
 // (= le jeu d'entraînement du LTR). Public. Sert à surveiller quand le modèle
