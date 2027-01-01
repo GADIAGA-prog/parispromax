@@ -288,7 +288,16 @@ test('Android affiche la version native installée et le build EAS', () => {
   assert.match(profile, /const onDownloadLatestAndroid = useCallback/);
   assert.match(profile, /Linking\.openURL\(ANDROID_DOWNLOAD_URL\)/);
   assert.match(profile, /onPress=\{onDownloadLatestAndroid\}/);
-  assert.equal(appConfig.expo.version, '1.3.0');
+  assert.equal(appConfig.expo.version, '1.3.1');
+  assert.equal(appConfig.expo.android.package, 'com.parispromax.app');
+  assert.equal(appConfig.expo.updates.url, 'https://u.expo.dev/' + appConfig.expo.extra.eas.projectId);
+  assert.equal(appConfig.expo.runtimeVersion.policy, 'appVersion');
+  assert.equal(appConfig.expo.updates.checkAutomatically, 'ON_LOAD');
+  assert.equal(appConfig.expo.updates.fallbackToCacheTimeout, 0);
+  assert.equal(easConfig.build['production-apk'].channel, 'android-direct');
+  assert.equal(easConfig.build.production.channel, 'android-play');
+  assert.equal(easConfig.build.preview.channel, 'preview');
+  assert.ok(mobilePackage.dependencies['expo-updates']);
   assert.equal(mobilePackage.version, appConfig.expo.version);
   assert.equal(mobilePackageLock.version, appConfig.expo.version);
   assert.equal(mobilePackageLock.packages[''].version, appConfig.expo.version);
