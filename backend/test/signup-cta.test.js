@@ -2,24 +2,23 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-
 const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
 
-test("l'accueil priorise les courses et abonnements tout en gardant la création de compte visible", () => {
-  const heroActions = html.match(/<div class="hero-actions">([\s\S]*?)<\/div>/)?.[1] || '';
-  const headerActions = html.match(/<div class="header-actions">([\s\S]*?)<\/div>/)?.[1] || '';
-
-  assert.match(heroActions, /href="#courses-du-jour">Voir le programme/);
-  assert.match(heroActions, /href="#abonnements">Voir les abonnements/);
-  assert.doesNotMatch(heroActions, /data-open-auth="register"/);
-  assert.match(headerActions, /data-open-auth="register"/);
-  assert.match(headerActions, />Créer un compte\b/);
+test("l'accueil présente le programme, le carrousel et la formule de la maquette", () => {
+  const front = html.slice(html.indexOf('<div id="front">'), html.indexOf('<div id="rubriques"'));
+  assert.match(front, /id="front-open">Voir la course/);
+  assert.match(front, /href="#courses-du-jour">Programme ↓/);
+  assert.match(front, /aria-label="Course précédente"/);
+  assert.match(front, /aria-label="Course suivante"/);
+  for (const view of ['all','national','ecd','history']) assert.ok(front.includes('data-view="'+view+'"'));
+  assert.match(front, /href="#abonnements">Découvrir la formule/);
+  assert.doesNotMatch(front, /data-open-auth="register"|Courses fictives|Prix de la Concorde/);
 });
 
-test('le menu mobile permet aussi de créer un compte', () => {
-  const mobileNavigation = html.match(/<nav class="mobile-nav[\s\S]*?<\/nav>/)?.[0] || '';
-
-  assert.match(mobileNavigation, /class="mobile-signup-cta"/);
-  assert.match(mobileNavigation, /data-open-auth="register"/);
-  assert.match(mobileNavigation, /data-open-auth="login"/);
+test('connexion et inscription accessibles sur mobile et ordinateur', () => {
+  const header = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
+  assert.match(header, /data-open-auth="login">Connexion/);
+  assert.match(header, /href="#abonnements">Voir les offres/);
+  assert.match(html, /<footer>[\s\S]*data-open-auth="register">Créer un compte/);
+  assert.match(html, /<dialog id="auth-dialog"[\s\S]*data-auth-tab="register">Créer un compte/);
 });
