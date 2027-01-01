@@ -612,9 +612,9 @@ const DASHBOARD_HTML = `<!doctype html>
   .muted{color:var(--muted);font-size:13px;margin-left:8px}
   button,select,input{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 12px}
   button{cursor:pointer}
-</style></head>
-<body>
-<header><h1>🏇 ParisPromax — Back-office paiements</h1><span id="now" style="color:#9fe3c8"></span></header>
+</style><link rel="stylesheet" href="/relief.css?v=20270101-4"></head>
+<body class="pp-admin">
+<header><a href="/"><img src="/assets/logo-emblem-128.png" width="44" height="44" alt="">PARISPRO<i>MAX</i></a><h1>Administration</h1><span id="now" style="color:#9fe3c8"></span></header>
 <div class="wrap">
   <div class="cards" id="stats"></div>
   <div class="filters">
@@ -672,10 +672,10 @@ const DASHBOARD_HTML = `<!doctype html>
     </div>
     <div id="ecdList" class="muted" style="margin-top:10px"></div>
   </div>
-  <table>
+  <div class="pp-scroll"><table>
     <thead><tr><th>Date</th><th>Téléphone</th><th>Transaction</th><th>Montant</th><th>Méthode</th><th>Statut</th></tr></thead>
     <tbody id="rows"><tr><td colspan="6">Chargement…</td></tr></tbody>
-  </table>
+  </table></div>
 </div>
 <script nonce="{{CSP_NONCE}}">
   document.getElementById('now').textContent = new Date().toLocaleString('fr-FR');
