@@ -5,7 +5,7 @@ const CORE_ASSETS = [
   '/styles.css?v=20270101-4',
   '/app.js?v=20270101-4',
   '/assets/logo-emblem-128.png',
-  '/relief.css?v=20270101-4',
+  '/relief.css?v=20270101-4a',
   '/title.woff',
   '/manrope.woff',
   '/assets/pwa-icon-192.png',
