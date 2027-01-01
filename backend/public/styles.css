@@ -1776,3 +1776,10 @@ html { scroll-padding-top: 126px; }
 #accueil .race-carousel-dots { background:#062d25db; padding:8px; border-radius:20px; }
 #accueil .hero-panel::before { pointer-events:none; }
 #accueil .hero-actions a { max-width:100%; text-align:center; white-space:normal; }
+
+/* Maintenir les libellés des raccourcis lisibles sous le bouton d’aide. */
+@media (max-width: 900px) {
+  #chat-toggle { width:44px; height:44px; min-width:44px; padding:0; right:6px; border-radius:50%; }
+  #chat-toggle b { display:none; }
+  .race-shortcuts a:nth-child(even)::after { display:none; }
+}

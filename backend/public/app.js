@@ -2500,7 +2500,7 @@ async function boot() {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   }
   fetch('/android-release.json', { cache: 'no-store' }).then((response) => response.ok ? response.json() : null).then((release) => {
-    if (!release) return;
+    if (!release?.version || !release.versionCode) return;
     const banner = document.querySelector('[data-android-download-banner] strong');
     if (banner) banner.textContent = 'Android ' + release.version + ' · dernière version';
     const label = document.getElementById('android-release-label');
