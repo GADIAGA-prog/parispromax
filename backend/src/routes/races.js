@@ -22,6 +22,8 @@ const {
 } = require('../services/ecdProgram');
 const {
   syncOfficialEcdProgram,
+  officialSource,
+  discoverPaginatedDocuments,
   raceParts,
   raceRunnerCount,
 } = require('../services/ecdOfficialSource');
@@ -220,10 +222,21 @@ router.get('/national', optionalAuth, async (req, res) => {
   });
 });
 
-// GET /races/ecd?country=bf&date=YYYY-MM-DD
-// Programme complet des autres courses proposées pour le pays. Une sélection
-// ECD validée dans le back-office reste prioritaire, puis toutes les autres
-// courses éligibles du jour sont ajoutées afin que le programme soit complet.
+// Keep future journals separate from today's eligible races and predictions.
+// Discovery reads the cached first page and never creates picks for another day.
+async function nextEcdJournals(country, date) {
+  const source = officialSource(country);
+  if (!source) return null;
+  for (const days of [1, 2]) {
+    const next = new Date(Date.parse(date + 'T00:00:00Z') + days * 86400000).toISOString().slice(0, 10);
+    const documents = await discoverPaginatedDocuments(source.programUrl, next, 'program', { maxPages: 1 });
+    const journals = documents.filter(doc => doc.date === next && doc.meeting > 0)
+      .map(({ meeting, url }) => ({ meeting, url }));
+    if (journals.length) return { date: next, operator: source.operator, journals };
+  }
+  return null;
+}
+
 router.get('/ecd', async (req, res) => {
   const country = String(req.query.country || '').trim().toLowerCase();
   if (!country) return res.status(400).json({ error: 'country requis' });
@@ -232,6 +245,8 @@ router.get('/ecd', async (req, res) => {
 
   const date = req.query.date || new Date().toISOString().slice(0, 10);
 
+  const today = new Date().toISOString().slice(0, 10);
+  res.set?.('Cache-Control', 'no-store');
   let officialProgram = null;
   try {
     officialProgram = await syncOfficialEcdProgram(country, date);
@@ -257,8 +272,7 @@ router.get('/ecd', async (req, res) => {
     .map((pick) => raceById.get(pick.externalId))
     .filter(Boolean);
   const selectedRaces = configuredRaces;
-  const journalUrl = configuredPicks.find((pick) => pick.journalUrl)?.journalUrl || null;
-  const journals = configuredPicks
+  const storedJournals = configuredPicks
     .filter((pick) => pick.journalUrl)
     .map((pick) => {
       const parts = raceParts(raceById.get(pick.externalId));
@@ -266,6 +280,17 @@ router.get('/ecd', async (req, res) => {
     })
     .filter((journal, index, all) => all.findIndex((item) => item.url === journal.url) === index)
     .sort((a, b) => Number(a.meeting || 999) - Number(b.meeting || 999));
+  // The operator publishes PDFs before the race feed imports runners.
+  const journals = officialProgram?.journals?.length
+    ? officialProgram.journals.map(({ meeting, url }) => ({ meeting, url }))
+    : storedJournals;
+  const journalUrl = journals[0]?.url || null;
+  let upcoming = null;
+  if (date === today && !configuredRaces.length && !journals.length &&
+      officialProgram?.status === 'program-not-published') {
+    try { upcoming = await nextEcdJournals(country, date); }
+    catch (error) { console.warn('[ecd] upcoming:', error.message); }
+  }
   const selectionMode = officialProgram?.meetings?.length
     ? 'official-country-program'
     : configuredRaces.length
@@ -277,6 +302,12 @@ router.get('/ecd', async (req, res) => {
     date,
     profile,
     selectionMode,
+    upcoming,
+    programStatus: configuredRaces.length ? 'ready'
+      : journals.length ? 'races-not-ingested'
+      : !officialProgram ? 'source-unavailable'
+      : !officialProgram.available ? 'source-not-configured'
+      : officialProgram.status,
     operator: officialProgram?.operator || null,
     meetings: officialProgram?.meetings || journals.map((journal) => journal.meeting).filter(Boolean),
     journalUrl,
