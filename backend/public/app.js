@@ -362,20 +362,36 @@ function openPasswordRecovery() {
   form.elements.phone.value = loginForm.elements.phone.value || '';
   closeDialogs();
   openDialog('#password-recovery-dialog');
+  $('#wa-request').classList.add('hidden');
+  api('/auth/recovery-options', { auth: false, timeout: 5000 })
+    .then(data => $('#wa-request').classList.toggle('hidden', data.whatsapp !== true))
+    .catch(() => {});
+
 }
 
-async function identifyRecoveryAccount(form) {
+async function identifyRecoveryAccount(form, whatsapp = false) {
   const data = Object.fromEntries(new FormData(form));
   const phone = normalizePhone(data.phone, data.country);
-  state.recovery = { phone, country: data.country };
+  if (whatsapp) {
+    const pending = state.recovery;
+    await api('/auth/recovery-whatsapp', { auth:false, method:'POST',
+      body:JSON.stringify({ phone, country:data.country }) });
+    if (pending !== state.recovery || !$('#password-recovery-dialog').open) return;
+  }
+  state.recovery = { phone, country: data.country, whatsapp };
+  const reset = $('#recovery-reset-form');
+  reset.elements.code.disabled = !whatsapp;
+  reset.elements.recoveryCode.disabled = whatsapp;
+  $('#wa-label').classList.toggle('hidden', !whatsapp);
+  $('#backup-label').classList.toggle('hidden', whatsapp);
   form.classList.add('hidden');
   $('#recovery-reset-form').classList.remove('hidden');
-  setMessage('#password-recovery-message', 'Saisissez votre code de récupération.', true);
+  setMessage('#password-recovery-message', whatsapp ? 'Si votre compte est admissible, un code arrivera sur WhatsApp. Saisissez-le dans les 5 minutes. Ne le partagez jamais.' : 'Saisissez votre code de récupération.', true);
 }
 
 async function resetPasswordWithSecurity(form) {
   const data = Object.fromEntries(new FormData(form));
-  const result = await api('/auth/reset-password', {
+  const result = await api(state.recovery.whatsapp ? '/auth/reset-password-whatsapp' : '/auth/reset-password', {
     auth: false,
     method: 'POST',
     body: JSON.stringify({ phone: state.recovery.phone, ...data }),
@@ -2410,14 +2426,48 @@ function bindEvents() {
     catch (error) { setMessage('#auth-message', loginErrorMessage(error)); }
     finally { button.disabled = false; }
   });
+  const signup = $('#register-form');
+  const step = second => {
+    $('#signup-start').classList.toggle('hidden', second);
+    $('#signup-finish').classList.toggle('hidden', !second);
+    for (const el of $('#signup-finish').querySelectorAll('input,button')) el.disabled = !second;
+    $('#signup-next').disabled = second;
+    $('#auth-dialog').scrollTop = 0;
+  };
+  step(false);
+  $('#signup-next').onclick = () => {
+    if (!signup.reportValidity()) return;
+    const country = state.countries.find(item => item.code === signup.elements.country.value);
+    const phone = normalizePhone(signup.elements.phone.value, country?.code);
+    const dial = String(country?.dial || '').replace(/\D/g, '');
+    if (!dial || !phone.startsWith('+' + dial) || phone.length !== 1 + dial.length + Number(country.nationalLength)) {
+      setMessage('#auth-message', 'Vérifiez le pays et le nombre de chiffres du numéro.');
+      return;
+    }
+    setMessage('#auth-message', '');
+    step(true);
+    signup.elements.firstName.focus();
+  };
+  $('#signup-back').onclick = () => step(false);
+  signup.addEventListener('reset', () => step(false));
+  $('#wa-request').onclick = async () => {
+    const form = $('#recovery-identify-form');
+    if (!form.reportValidity()) return;
+    const btn = $('#wa-request');
+    btn.disabled = true;
+    try { await identifyRecoveryAccount(form, true); }
+    catch (e) { setMessage('#password-recovery-message', e.message); }
+    finally { btn.disabled = false; }
+  };
   $('#register-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     const button = $('button[type="submit"]', event.currentTarget);
     button.disabled = true;
+    if ($('#signup-finish').classList.contains('hidden')) { button.disabled = false; $('#signup-next').click(); return; }
     setMessage('#auth-message', 'Création du compte…', true);
     try { await register(event.currentTarget); }
     catch (error) { setMessage('#auth-message', error.message); }
-    finally { button.disabled = false; }
+    finally { button.disabled = $('#signup-finish').classList.contains('hidden'); }
   });
   $('#open-password-recovery').addEventListener('click', openPasswordRecovery);
   $('#recovery-identify-form').addEventListener('submit', async (event) => {

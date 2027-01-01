@@ -1783,3 +1783,62 @@ html { scroll-padding-top: 126px; }
   #chat-toggle b { display:none; }
   .race-shortcuts a:nth-child(even)::after { display:none; }
 }
+
+/* ParisPromax — édition bleu nuit */
+@font-face{font-family:PPM;src:url(/title.woff) format("woff");font-style:italic;font-weight:700;font-display:swap}
+:root{--night:#07152c;--lime:#c4fa47}
+body{background:#f3f5fa}
+body .android-download-banner,body .android-download-banner:hover{animation:none;background:#10264a;color:white;box-shadow:none;border-color:#ffffff24}
+body .android-download-banner__signal,body .android-download-banner__cta{background:var(--lime);color:var(--night)}
+body .site-header{background:var(--night);border-color:transparent;box-shadow:none}
+.site-header :is(.desktop-nav a,.brand strong,.menu-button,.button-ghost,.notification-button){color:white}
+.site-header .desktop-nav a:hover,.site-header .brand>span{color:var(--lime)}
+.site-header .brand>span{display:block;font:italic 700 28px PPM,Arial,sans-serif}
+.site-header .brand small{display:none}
+.site-header .brand img{background:white}
+.site-header .button-primary,#accueil .button-primary{background:var(--lime);border-color:transparent;color:var(--night);box-shadow:none}
+.site-header .button-primary:hover,#accueil .button-primary:hover{background:#daff88}
+#accueil{display:flex;flex-direction:column;gap:12px;padding-top:24px;max-width:1240px}
+#accueil .hero-panel{max-width:none;min-height:405px;background:var(--night);padding:clamp(24px,3.6vw,52px);justify-content:center;gap:20px;color:white}
+#accueil .hero-panel::before{background:linear-gradient(90deg,#07152c 1%,#07152cf5 24%,#07152cc4 43%,#07152c14 83%),linear-gradient(0deg,#07152c88,transparent 65%)}
+#accueil .cover-photo{left:auto;width:84%;height:100%;position:absolute}
+#accueil .race-carousel-bar{top:auto;bottom:18px;right:18px;left:auto}
+#accueil .race-carousel-dots{background:#07152cda}
+#accueil [aria-current=true]{background:var(--lime)}
+#accueil .edition-line{padding:0;align-items:center;justify-content:flex-start}
+#accueil .edition-line span{background:var(--lime);color:var(--night);text-transform:uppercase;letter-spacing:1px}
+#accueil .edition-line time{background:#ffffff1a}
+#accueil .race-caption{background:none;padding:0;width:min(62%,700px)}
+#accueil .race-caption small{color:var(--lime);font-size:13px}
+#accueil h1{font:italic 700 clamp(48px,5.1vw,76px)/.99 PPM,Arial,sans-serif;letter-spacing:-.015em;margin:8px 0 16px;color:white;text-transform:uppercase;text-wrap:balance}
+#accueil .race-caption p{font-weight:600;font-size:16px}
+#accueil .hero-actions{margin:23px 0 0}
+#accueil .button-outline{background:#07152c99;color:white;border:1px solid #ffffff87}
+#accueil .race-caption summary{color:white}
+#accueil .hero-notice{margin:0;font-size:12px;color:#475672}
+#accueil .race-shortcuts{width:100%;background:var(--night)}
+#accueil .race-shortcuts a::after{color:var(--lime)}
+#accueil .race-shortcuts a:hover,#accueil .race-shortcuts a:focus-visible{background:#173767}
+#courses-du-jour{padding-top:28px}
+.course-type-nav a.active,.result-tabs button.active,.prediction-table thead,.prediction-number:not(.result-number),.site-footer{background:var(--night);color:white}
+.national-spotlight-head h2,.prediction-table-heading h3{color:var(--night)}
+.prediction-table-heading{background:#edf3ff}
+.modal .button-primary,body .mobile-signup-cta{background:var(--night);color:var(--lime)}
+@media(max-width:850px){
+ #accueil .race-caption{width:80%}
+ #accueil .cover-photo{width:100%}
+}
+@media(max-width:600px){
+ #accueil{padding-top:14px}
+ #accueil .hero-panel{padding:18px 16px 22px;min-height:430px;justify-content:space-between;gap:100px}
+ #accueil .hero-panel::before{background:linear-gradient(0deg,#07152c 8%,#07152cf5 36%,#07152c99 66%,transparent 88%)}
+ #accueil .race-caption{width:100%}
+ #accueil .race-carousel-bar{top:65px;bottom:auto;right:12px}
+ #accueil .edition-line time{background:#07152cde}
+ #accueil h1{font-size:clamp(34px,10vw,48px);margin:6px 0 10px}
+ #accueil .race-caption small{font-size:11px}
+ #accueil .race-caption p{font-size:14px}
+ #accueil .hero-actions{gap:6px;margin-top:16px}
+ #accueil .hero-actions a{font-size:13px;padding:10px 7px}
+ .site-header .brand>span{font-size:23px}
+}

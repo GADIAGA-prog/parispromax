@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#ffffff" />
+  <meta name="theme-color" content="#07152c" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -28,7 +28,7 @@
   <link rel="icon" href="/assets/logo-emblem-128.png" />
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
   <link rel="manifest" href="/manifest.webmanifest?v=20260722-1" />
-  <link rel="stylesheet" href="/styles.css?v=20261231-1" />
+  <link rel="stylesheet" href="/styles.css?v=20270101-2" />
   <title>ParisPromax | Pronostics PMU Burkina Faso et résultats</title>
   <script type="application/ld+json">
   {
@@ -126,31 +126,26 @@
 
   <main>
     <section class="hero section" id="accueil">
-      <div class="hero-copy reveal">
-        <div class="edition">ParisPromax <span aria-hidden="true">/</span> Hippisme</div>
-        <h1>Le programme PMU<br><em>et les pronostics</em></h1>
-        <p class="hero-lead">Consultez les horaires et les partants. Avec un abonnement, retrouvez les analyses et les sélections complètes sur le site et sur Android.</p>
-        <div class="hero-actions">
-          <a class="button button-primary button-large" href="#courses-du-jour">Voir les courses et pronostics <span aria-hidden="true">→</span></a>
-          <a class="button button-outline button-large" id="hero-offer" href="#abonnements">Voir les abonnements</a>
-        </div>
-        <p class="hero-notice">18+ · Aucun jeu ni pari n’est effectué sur ParisPromax. Les pronostics ne garantissent aucun gain.</p>
-      </div>
       <article class="hero-panel" aria-labelledby="hero-race">
-        <div class="race-carousel cover-photo" data-race-carousel data-carousel-start="0" data-carousel-label="Discipline de la course" aria-label="Images de courses hippiques">
+        <div class="race-carousel cover-photo" data-race-carousel data-carousel-start="2" data-carousel-label="Discipline de la course" aria-label="Images de courses hippiques">
           <img class="race-carousel-slide active" src="/assets/race-flat.jpg" alt="Peloton de chevaux au galop" width="1600" height="900" fetchpriority="high">
         </div>
         <div class="edition-line"><span id="hero-race-status">Programme</span><time id="hero-race-time"></time></div>
         <div class="race-caption">
           <small id="hero-track"></small>
-          <h2 id="hero-race">Programme des courses</h2>
+          <h1 id="hero-race">Programme des courses</h1>
           <p id="hero-meta">Chargement du programme…</p>
+        <div class="hero-actions">
+          <a class="button button-primary button-large" href="#courses-du-jour">Voir le programme <span aria-hidden="true">→</span></a>
+          <a class="button button-outline button-large" id="hero-offer" href="#abonnements">Voir les abonnements</a>
+        </div>
           <details id="hero-runners" hidden>
             <summary>Aperçu des partants et cotes</summary>
             <div class="selection-preview" id="selection-preview"></div>
           </details>
         </div>
       </article>
+      <p class="hero-notice">18+ · Aucun jeu ni pari n’est effectué sur ParisPromax. Les pronostics ne garantissent aucun gain.</p>
       <nav class="race-shortcuts" aria-label="Accès rapides">
         <a href="#quinte-pays">Nationale</a>
         <a href="#ecd">Courses ECD</a>
@@ -416,8 +411,8 @@
     </form>
 
     <form id="register-form" class="form-stack hidden">
-      <div class="form-grid"><label>Prénom<input name="firstName" autocomplete="given-name" required minlength="2" /></label><label>Nom<input name="lastName" autocomplete="family-name" required minlength="2" /></label></div>
-      <div class="form-grid"><label>Date de naissance<input name="birthDate" type="date" required /></label><label>Lieu de naissance<input name="birthPlace" required minlength="2" /></label></div>
+      <div id="signup-start" class="form-stack">
+        <strong>1 sur 2 · Vos accès</strong>
       <label>Pays<select name="country" class="country-select" required></select></label>
       <label>Numéro de téléphone<input name="phone" type="tel" autocomplete="tel" required /></label>
       <div class="password-group">
@@ -431,9 +426,17 @@
           <li class="password-rule" data-password-rule="max"><span>72 caractères maximum</span><strong data-password-rule-status>À respecter</strong></li>
         </ul>
       </div>
+        <button type="button" id="signup-next" class="button button-primary">Continuer →</button>
+      </div>
+      <div id="signup-finish" class="form-stack hidden">
+        <button type="button" id="signup-back" class="auth-help-button">← Modifier mes accès</button>
+        <strong>2 sur 2 · Votre identité</strong>
+      <div class="form-grid"><label>Prénom<input name="firstName" autocomplete="given-name" required minlength="2" /></label><label>Nom<input name="lastName" autocomplete="family-name" required minlength="2" /></label></div>
+      <div class="form-grid"><label>Date de naissance<input name="birthDate" type="date" autocomplete="bday" required /></label><label>Lieu de naissance<input name="birthPlace" autocomplete="off" required minlength="2" /></label></div>
       <label>Code de parrainage <small>(facultatif)</small><input name="referralCode" autocomplete="off" /></label>
       <label class="check-label"><input name="adult" type="checkbox" required /> <span>Je confirme avoir au moins 18 ans et accepter les conditions d'utilisation.</span></label>
       <button class="button button-primary button-full" type="submit">Valider mon inscription <span>→</span></button>
+      </div>
     </form>
     <p class="form-message" id="auth-message" role="status"></p>
   </dialog>
@@ -447,17 +450,20 @@
 
   <dialog id="password-recovery-dialog" class="modal modal-compact password-recovery-dialog">
     <button class="modal-close" type="button" data-close-modal aria-label="Fermer">×</button>
-    <span class="section-kicker">RÉCUPÉRATION SÉCURISÉE</span><h2>Réinitialiser le mot de passe</h2><p>Utilisez le code personnel remis lors de votre inscription.</p>
+    <span class="section-kicker">RÉCUPÉRATION SÉCURISÉE</span><h2>Réinitialiser le mot de passe</h2><p>Indiquez le numéro associé à votre compte.</p>
     <form id="recovery-identify-form" class="form-stack">
       <label>Pays<select name="country" class="country-select" required></select></label>
       <label>Numéro de téléphone<input name="phone" type="tel" autocomplete="tel" placeholder="Ex. 70 XX XX XX" required /></label>
-      <button class="button button-primary button-full" type="submit">Continuer</button>
+      <button class="button button-primary button-full hidden" type="button" id="wa-request">Recevoir un code par WhatsApp</button>
+      <button class="button button-outline button-full" type="submit">Utiliser mon code personnel</button>
+      <a class="auth-help-button" href="#contact" data-close-modal>Code perdu ? Contacter l’assistance</a>
     </form>
     <form id="recovery-reset-form" class="form-stack hidden">
-      <label>Code de récupération<input name="recoveryCode" autocomplete="off" required minlength="8" maxlength="14" placeholder="XXXX-XXXX-XXXX" /></label>
+      <label id="wa-label" class="hidden">Code WhatsApp à 6 chiffres<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required disabled /></label>
+      <label id="backup-label">Code de récupération<input name="recoveryCode" autocomplete="off" required minlength="8" maxlength="14" placeholder="XXXX-XXXX-XXXX" /></label>
       <label>Nouveau mot de passe<input name="newPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="72" /></label>
       <button class="button button-primary button-full" type="submit">Changer mon mot de passe</button>
-      <button class="auth-help-button" id="restart-recovery" type="button">Utiliser un autre numéro</button>
+      <button class="auth-help-button" id="restart-recovery" type="button">Changer de numéro ou de méthode</button>
       <a class="auth-help-button" href="#contact" data-close-modal>Code perdu ? Contacter l’assistance</a>
     </form>
     <p class="form-message" id="password-recovery-message" role="status"></p>
@@ -509,6 +515,6 @@
   </aside>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="/app.js?v=20261231-1" defer></script>
+  <script src="/app.js?v=20270101-2" defer></script>
 </body>
 </html>
