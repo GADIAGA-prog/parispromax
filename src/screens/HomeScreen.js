@@ -309,7 +309,7 @@ export default function HomeScreen({ navigation }) {
             </View>
             <View style={styles.ecdHeading}>
               <Text style={styles.sectionKicker}>PROGRAMME COMPLET · COURSES EN DIRECT</Text>
-              <Text style={styles.sectionTitle}>Programme des réunions</Text>
+              <Text style={styles.sectionTitle}>{scope==='ecd'?'Courses ECD du jour':'Toutes les courses du jour'}</Text>
               <RaceTabs value={scope} onChange={setScope} items={[['all','Toutes'],['ecd','ECD · '+programmeStats.ecdRaces]]}/>
               <Text style={styles.ecdHelp}>
                 {programmeStats.races

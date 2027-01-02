@@ -60,7 +60,7 @@ const s=StyleSheet.create({
   hero:{minHeight:223,padding:20,justifyContent:'center',borderRadius:20,overflow:'hidden'},
   compact:{minHeight:122,padding:17},
   photo:{position:'absolute',width:'100%',height:'100%',top:0,left:0},
-  tint:{...StyleSheet.absoluteFillObject,backgroundColor:'rgba(4,18,43,0.68)'},
+  tint:{position:"absolute",top:0,left:0,right:0,bottom:0,backgroundColor:'rgba(4,18,43,0.68)'},
   line:{flexDirection:'row',alignItems:'center',gap:8},
   dash:{width:22,height:3,borderRadius:2,backgroundColor:lime},
   eyebrow:{color:lime,fontWeight:'900',fontSize:11,letterSpacing:1.1,textTransform:'uppercase',flexShrink:1},
