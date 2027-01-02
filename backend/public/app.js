@@ -1236,7 +1236,7 @@ function grandCarnetOutcomeMarkup(outcome, result = {}) {
   </section>`;
 }
 
-const initialRaceDetail = $('#race-detail').innerHTML;
+const initialRaceDetail = $('#race-detail')?.innerHTML || '';
 function renderRaces() {
   const list = $('#race-list');
   const count = state.racetracks.reduce((total, track) => total + (track.races || []).length, 0);
