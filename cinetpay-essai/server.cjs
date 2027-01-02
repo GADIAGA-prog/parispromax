@@ -21,6 +21,22 @@ function throttle() {
   if (now !== minute) { minute=now; attempts=0; }
   return ++attempts > 15;
 }
+class SandboxLoginError extends Error {}
+function explainLogin(httpStatus, data, credentials) {
+  // Never echo provider text, credentials or arbitrary response fields.
+  const code = /^\d{3,5}$/.test(String(data?.code)) ? ' · code '+Number(data.code) : '';
+  const header = 'CinetPay Sandbox · HTTP '+httpStatus+code+'. ';
+  const pass = credentials.api_password;
+  if (data?.status === 'INVALID_CREDENTIALS' || Number(data?.code) === 1005) {
+    let detail = 'CinetPay a refusé la combinaison clé et mot de passe API. Vérifiez la paire du même compte Sandbox.';
+    if (pass !== pass.trim()) detail += ' Vérifiez les espaces ou retours à la ligne en début ou fin du mot de passe.';
+    if (/^["'].*["']$/.test(pass)) detail += ' Vérifiez les guillemets entourant le mot de passe.';
+    if (pass === credentials.api_key) detail += ' La clé a été saisie dans les deux champs.';
+    return header + detail;
+  }
+  if (data?.errors?.api_key || data?.errors?.api_password) return header+'Le format des identifiants API doit être vérifié.';
+  return header+'Connexion refusée. Aucun paiement lancé.';
+}
 async function call(path, token, body) {
   const raw=await fetch('https://api.cinetpay.net/v1/'+path,{
     method: body ? 'POST' : 'GET', redirect:'error', signal: AbortSignal.timeout(7000),
@@ -30,6 +46,10 @@ async function call(path, token, body) {
   if (!raw.ok) {
     // Keep diagnostics limited to the HTTP status. Never log tokens or response bodies.
     console.warn('Sandbox API', path==='oauth/login'?'login':body?'create':'check',raw.status);
+    if (path==='oauth/login') {
+      const data=await raw.json().catch(()=>null);
+      throw new SandboxLoginError(explainLogin(raw.status,data,body));
+    }
     throw Error('Échec API');
   }
   return raw.json();
@@ -194,8 +214,9 @@ const server=http.createServer(async(req,res)=>{
       try {const o=await createOrder(s,plan);return go(o.checkout)} finally{s.busy=false}
     }
     send(404);
-  }catch{
+  }catch(error){
     if(path===callback)return send(503);
+    if(path==='/login' && error instanceof SandboxLoginError)return view(error.message);
     return view(path==='/login'?'Accès non confirmé. Vérifiez les identifiants API Sandbox et votre connexion.':
       'Opération de test non confirmée. Vérifiez le statut avant de recommencer.');
   }
