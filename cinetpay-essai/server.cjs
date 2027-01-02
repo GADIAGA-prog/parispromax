@@ -22,12 +22,32 @@ function throttle() {
   return ++attempts > 15;
 }
 class SandboxLoginError extends Error {}
-function explainLogin(httpStatus, data, credentials) {
+// Only display IPv4s in this sandbox service's two Render Frankfurt ranges.
+function renderIP(value) {
+  return typeof value==='string' && /^74\.220\.(51|59)\.\d{1,3}$/.test(value)
+    && require('node:net').isIPv4(value) ? value : null;
+}
+async function ipHint(data) {
+  if (!online) return '';
+  const matches = JSON.stringify(data || {}).match(/\b74\.220\.(?:51|59)\.\d{1,3}\b/g) || [];
+  const observed = [...new Set(matches.filter(renderIP))];
+  if (observed.length===1) return ' IP indiquée dans la réponse CinetPay : '+observed[0]+'.';
+  try {
+    // No credentials, cookies, API request or other user data sent to this IP reflector.
+    const check=await fetch('https://checkip.amazonaws.com/',{
+      method:'GET',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(4000)
+    });
+    const candidate=check.ok && renderIP((await check.text()).trim());
+    if (candidate) return ' IP de sortie observée par AWS : '+candidate+'. Adresse partagée et variable, à confirmer avec CinetPay.';
+  } catch { /* Keep the original provider error. */ }
+  return ' IP de sortie non confirmée.';
+}
+async function explainLogin(httpStatus, data, credentials) {
   // Never echo provider text, credentials or arbitrary response fields.
   const code = /^\d{3,5}$/.test(String(data?.code)) ? ' · code '+Number(data.code) : '';
   const header = 'CinetPay Sandbox · HTTP '+httpStatus+code+'. ';
   if (data?.status === 'NOT_ALLOWED' || Number(data?.code) === 2011)
-    return header+'Adresse IP du serveur refusée par CinetPay. Vérifiez la liste blanche IP du compte Sandbox. Aucun paiement lancé.';
+    return header+'Adresse IP du serveur refusée par CinetPay. Vérifiez la liste blanche IP du compte Sandbox. Aucun paiement lancé.'+await ipHint(data);
   const pass = credentials.api_password;
   if (data?.status === 'INVALID_CREDENTIALS' || Number(data?.code) === 1005) {
     let detail = 'CinetPay a refusé la combinaison clé et mot de passe API. Vérifiez la paire du même compte Sandbox.';
@@ -50,7 +70,7 @@ async function call(path, token, body) {
     console.warn('Sandbox API', path==='oauth/login'?'login':body?'create':'check',raw.status);
     if (path==='oauth/login') {
       const data=await raw.json().catch(()=>null);
-      throw new SandboxLoginError(explainLogin(raw.status,data,body));
+      throw new SandboxLoginError(await explainLogin(raw.status,data,body));
     }
     throw Error('Échec API');
   }
