@@ -1,3 +1,4 @@
+import { Masthead, RaceHero, canvas } from './RaceBrand';
 import React, { useRef, useState } from 'react';
 import {
   View,
@@ -57,6 +58,7 @@ export default function OnboardingScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
+      <Masthead/>
       <ScrollView
         ref={scrollRef}
         horizontal
@@ -67,10 +69,8 @@ export default function OnboardingScreen() {
       >
         {SLIDES.map((s) => (
           <View key={s.title} style={[styles.slide, { width }]}>
-            <View style={styles.iconWrap}>
-              <Ionicons name={s.icon} size={56} color={COLORS.accent} />
-            </View>
-            <Text style={styles.title}>{s.title}</Text>
+            <View style={{width:'100%'}}><RaceHero compact eyebrow="Bienvenue" title={s.title}/></View>
+
             <Text style={styles.text}>{s.text}</Text>
           </View>
         ))}
@@ -96,7 +96,7 @@ export default function OnboardingScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.background },
+  safe: { flex: 1, backgroundColor: canvas },
   slide: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: SPACING.xl },
   iconWrap: {
     width: 110, height: 110, borderRadius: 55, backgroundColor: COLORS.surface,

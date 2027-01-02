@@ -1,3 +1,4 @@
+import { Masthead, RaceHero, navy, canvas, relief } from './RaceBrand';
 import React, { useEffect, useState } from 'react';
 import {
   View,
@@ -17,7 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
-import api from '../services/api';
+import api, { API_URL } from '../services/api';
 import {
   DEFAULT_PAYMENT_COUNTRIES,
   countryByCode,
@@ -42,6 +43,20 @@ function normalizeBirthDateInput(raw) {
 
 // Connexion par numéro + MOT DE PASSE (aucun SMS ni email). Le reset de mot de
 // passe est autonome : un CODE DE RÉCUPÉRATION est remis à l'inscription.
+async function whatsappRequest(path,body) {
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),18000);
+  try {
+    const response=await fetch(API_URL+'/auth/'+path,{
+      signal:controller.signal,method:body?'POST':'GET',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
+    });
+    const data=await response.json();
+    if (!response.ok) throw new Error(data.error || 'Service momentanément indisponible.');
+    return data;
+  } finally {clearTimeout(timer);}
+}
+
 export default function LoginScreen() {
   const { login, adoptSession } = useAuth();
   const { completeOnboarding } = useSettings();
@@ -101,6 +116,37 @@ export default function LoginScreen() {
   // without the country code, a leading "+", "00", or national "0".
   const fullPhone = () => toE164Phone(phone, selected);
 
+  const [whatsapp,setWhatsapp] = useState(false);
+  const [sentTo,setSentTo] = useState('');
+  const [delay,setDelay] = useState(0);
+  useEffect(()=>{
+    if (!isReset) return;
+    let cancelled=false;
+    whatsappRequest('recovery-options').then(options=>{
+      if (!cancelled) setWhatsapp(options.whatsapp===true);
+    }).catch(()=>{});
+    return ()=>{cancelled=true;};
+  },[isReset]);
+  useEffect(()=>{
+    if (!delay) return;
+    const timer=setTimeout(()=>setDelay(delay-1),1000);
+    return ()=>clearTimeout(timer);
+  },[delay]);
+  const sendCode=async()=>{
+    const number=fullPhone();
+    if (!number) return setError('Vérifiez votre numéro et votre pays.');
+    if (busy || delay) return;
+    setError(''); setNotice(''); setBusy(true); setResetCode('');
+    try {
+      await whatsappRequest('recovery-whatsapp',{phone:number,country:countryCode});
+      setSentTo(number);
+      setDelay(60);
+      setNotice('Si ce numéro est inscrit, vous recevrez un code sur WhatsApp. Il reste valable 5 minutes.');
+    } catch {
+      setError('Envoi indisponible. Réessayez ou choisissez le code personnel ou l’assistance.');
+    } finally { setBusy(false); }
+  };
+
   const onSubmit = async () => {
     const normalizedPhone = fullPhone();
     const normalizedBirthDate = normalizeBirthDateInput(birthDate);
@@ -149,6 +195,15 @@ export default function LoginScreen() {
         });
         await completeOnboarding();
         setRecovery({ code: res.recoveryCode, next: 'login' });
+      } else if (isReset && resetMethod==='whatsapp') {
+        if (normalizedPhone!==sentTo || !/^[0-9]{6}$/.test(resetCode)) {
+          setError('Demandez un code pour ce numéro et entrez les six chiffres reçus.');
+          return;
+        }
+        const res=await whatsappRequest('reset-password-whatsapp',{
+          phone:normalizedPhone,country:countryCode,code:resetCode,newPassword:password,
+        });
+        setRecovery({code:res.recoveryCode,next:'relogin'});
       } else if (isReset) {
         const res = await api.resetPassword(normalizedPhone, resetCode, password);
         setRecovery({ code: res.recoveryCode, next: 'session', session: res });
@@ -182,6 +237,11 @@ export default function LoginScreen() {
     const next = recovery?.next;
     const session = recovery?.session;
     setRecovery(null);
+    if (next==='relogin') {
+      setMode('login'); setPassword(''); setResetCode(''); setSentTo('');
+      setNotice('Mot de passe modifié. Connectez-vous avec le nouveau mot de passe.');
+      return;
+    }
     if (next === 'login') {
       setMode('login');
       setPassword('');
@@ -294,6 +354,7 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
+      <Masthead/>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.keyboard}
@@ -303,15 +364,7 @@ export default function LoginScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-        <View style={styles.logoWrap}>
-          <Image
-            source={require('../../assets/logo-emblem-app.png')}
-            style={styles.logo}
-            resizeMode="contain"
-          />
-          <Text style={styles.brand}>PARISPROMAX</Text>
-          <Text style={styles.tagline}>Pronostics hippiques · Courses PMU · Quinté+</Text>
-        </View>
+        <RaceHero compact eyebrow="Espace membre" title={isReset?"Récupérer mon compte":"Connexion"}/>
 
         <View style={styles.card}>
           {/* Onglets Connexion / Créer un compte (le reset a son propre titre) */}
@@ -400,6 +453,7 @@ export default function LoginScreen() {
               <Text style={styles.sectionTitle}>Choisissez une méthode</Text>
               <View style={styles.tabs}>
                 {[
+                  ...(whatsapp?[{key:'whatsapp',label:'WhatsApp'}]:[]),
                   { key: 'code', label: 'Code' },
                   { key: 'support', label: 'Assistance' },
                 ].map((item) => (
@@ -407,7 +461,7 @@ export default function LoginScreen() {
                     key={item.key}
                     style={[styles.tab, resetMethod === item.key && styles.tabActive]}
                     onPress={() => {
-                      setResetMethod(item.key);
+                      setResetMethod(item.key); setResetCode('');
                       setError('');
                       setNotice('');
                       setRecoveryAnswer('');
@@ -421,6 +475,16 @@ export default function LoginScreen() {
                 ))}
               </View>
 
+              {!whatsapp && <Text style={styles.label}>WhatsApp indisponible. Utilisez votre code personnel ou l’assistance.</Text>}
+              {whatsapp && resetMethod==='whatsapp' && <>
+                <Pressable style={styles.button} disabled={busy || delay>0} onPress={sendCode}>
+                  <Text style={styles.buttonText}>{delay?'Renvoyer dans '+delay+' s':'Recevoir le code WhatsApp'}</Text>
+                </Pressable>
+                <Text style={styles.label}>Code WhatsApp à six chiffres</Text>
+                <View style={styles.inputRow}><TextInput keyboardType="number-pad" style={styles.input}
+                  editable={!busy} value={resetCode} maxLength={6} placeholder="000000"
+                  onChangeText={value=>setResetCode(value.replace(/[^0-9]/g,''))}/></View>
+              </>}
               {resetMethod === 'code' && (
                 <>
                   <Text style={styles.label}>Code de récupération</Text>
@@ -536,7 +600,7 @@ export default function LoginScreen() {
                     : isReset && resetMethod === 'support'
                       ? 'Envoyer ma demande'
                       : isReset
-                        ? 'Réinitialiser & me connecter'
+                        ? (resetMethod==='whatsapp'?'Modifier mon mot de passe':'Réinitialiser & me connecter')
                         : 'Se connecter'}
                 </Text>
                 <Ionicons
@@ -557,12 +621,12 @@ export default function LoginScreen() {
           </Pressable>
 
           {mode === 'login' && (
-            <Pressable onPress={() => { setMode('reset'); setError(''); setNotice(''); }} hitSlop={8}>
+            <Pressable onPress={() => { setWhatsapp(false); setResetMethod('code'); setResetCode(''); setPassword(''); setMode('reset'); setError(''); setNotice(''); }} hitSlop={8}>
               <Text style={styles.forgotHint}>Mot de passe oublié ? Récupérer mon compte</Text>
             </Pressable>
           )}
           {isReset && (
-            <Pressable onPress={() => { setMode('login'); setError(''); setNotice(''); }} hitSlop={8}>
+            <Pressable onPress={() => { setMode('login'); setPassword(''); setResetCode(''); setError(''); setNotice(''); }} hitSlop={8}>
               <Text style={styles.forgotHint}>← Retour à la connexion</Text>
             </Pressable>
           )}
@@ -667,7 +731,7 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.background },
+  safe: { flex: 1, backgroundColor: canvas },
   keyboard: { flex: 1 },
   container: { flexGrow: 1, padding: SPACING.xl, justifyContent: 'center' },
   logoWrap: { alignItems: 'center', marginBottom: SPACING.xxl },
@@ -676,7 +740,7 @@ const styles = StyleSheet.create({
   },
   brand: { color: COLORS.text, fontSize: FONT.xxl, fontWeight: '900', letterSpacing: 1 },
   tagline: { color: COLORS.accent, fontSize: FONT.sm, marginTop: 4, fontWeight: '600' },
-  card: {
+  card: { ...relief,
     backgroundColor: COLORS.surface, borderRadius: RADIUS.lg, padding: SPACING.lg,
     borderWidth: 1, borderColor: COLORS.border,
   },
@@ -688,11 +752,11 @@ const styles = StyleSheet.create({
   nameGrid: { flexDirection: 'row', gap: SPACING.sm },
   nameField: { flex: 1 },
   tabs: {
-    flexDirection: 'row', backgroundColor: COLORS.background, borderRadius: RADIUS.md,
+    flexDirection: 'row', backgroundColor: canvas, borderRadius: RADIUS.md,
     padding: 4, marginBottom: SPACING.lg, borderWidth: 1, borderColor: COLORS.border,
   },
   tab: { flex: 1, paddingVertical: SPACING.sm, borderRadius: RADIUS.sm, alignItems: 'center' },
-  tabActive: { backgroundColor: COLORS.accent },
+  tabActive: { backgroundColor: navy },
   tabText: { color: COLORS.textMuted, fontWeight: '800', fontSize: FONT.sm },
   tabTextActive: { color: COLORS.onAccent },
   forgotHint: {
@@ -713,7 +777,7 @@ const styles = StyleSheet.create({
   },
   supportIntro: {
     color: COLORS.textMuted, fontSize: FONT.sm, lineHeight: 19,
-    backgroundColor: COLORS.background, borderRadius: RADIUS.md,
+    backgroundColor: canvas, borderRadius: RADIUS.md,
     borderWidth: 1, borderColor: COLORS.border, padding: SPACING.md,
     marginBottom: SPACING.md,
   },
@@ -725,7 +789,7 @@ const styles = StyleSheet.create({
   secondaryButtonText: { color: COLORS.accent, fontWeight: '800', fontSize: FONT.sm },
   questionCard: {
     color: COLORS.gold, fontSize: FONT.md, fontWeight: '800', lineHeight: 22,
-    backgroundColor: COLORS.background, borderRadius: RADIUS.md,
+    backgroundColor: canvas, borderRadius: RADIUS.md,
     borderWidth: 1, borderColor: COLORS.border, padding: SPACING.md,
     marginVertical: SPACING.md,
   },
@@ -741,7 +805,7 @@ const styles = StyleSheet.create({
   recoveryText: { color: COLORS.textMuted, fontSize: FONT.sm, lineHeight: 20 },
   countrySelect: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    backgroundColor: COLORS.background, borderRadius: RADIUS.md,
+    backgroundColor: canvas, borderRadius: RADIUS.md,
     paddingHorizontal: SPACING.md, paddingVertical: SPACING.md,
     borderWidth: 1, borderColor: COLORS.border,
   },
@@ -749,7 +813,7 @@ const styles = StyleSheet.create({
   dialPrefix: { color: COLORS.textMuted, fontSize: FONT.lg, fontWeight: '700' },
   inputRow: {
     flexDirection: 'row', alignItems: 'center', gap: SPACING.sm,
-    backgroundColor: COLORS.background, borderRadius: RADIUS.md,
+    backgroundColor: canvas, borderRadius: RADIUS.md,
     paddingHorizontal: SPACING.md, borderWidth: 1, borderColor: COLORS.border,
   },
   modalBackdrop: {
@@ -777,7 +841,7 @@ const styles = StyleSheet.create({
   devHint: { color: COLORS.gold, marginTop: SPACING.sm, fontSize: FONT.sm, fontWeight: '700' },
   button: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACING.sm,
-    backgroundColor: COLORS.accent, borderRadius: RADIUS.md, paddingVertical: SPACING.md, marginTop: SPACING.lg,
+    backgroundColor: navy, borderBottomWidth:3,borderBottomColor:'#65aa26', borderRadius: RADIUS.md, paddingVertical: SPACING.md, marginTop: SPACING.lg,
   },
   busy: { opacity: 0.7 },
   buttonText: { color: COLORS.onAccent, fontWeight: '900', fontSize: FONT.lg },

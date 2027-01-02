@@ -1,3 +1,4 @@
+import { Masthead, RaceHero, canvas, relief } from './RaceBrand';
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, Alert, ActivityIndicator, Share, Platform, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -90,13 +91,9 @@ export default function ProfileScreen({ navigation }) {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
+      <Masthead/>
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.header}>
-          <Text style={styles.title}>Mon compte</Text>
-          <Pressable onPress={onRefresh} hitSlop={10}>
-            <Ionicons name={refreshing ? 'sync' : 'refresh'} size={22} color={COLORS.textMuted} />
-          </Pressable>
-        </View>
+        <RaceHero compact eyebrow="Espace membre" title={<Text>Mon compte</Text>} action={refreshing?"Actualisation…":"Actualiser"} onPress={onRefresh}/>
 
         {/* Account card */}
         <View style={styles.card}>
@@ -268,7 +265,6 @@ export default function ProfileScreen({ navigation }) {
           <Ionicons name="open-outline" size={18} color={COLORS.textMuted} />
         </Pressable>
 
-
         <Pressable
           style={styles.action}
           onPress={() => Linking.openURL('https://wa.me/22668254941?text=Bonjour%20ParisPromax%2C%20j%27ai%20besoin%20d%27aide.')}
@@ -365,11 +361,11 @@ export default function ProfileScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.background },
+  safe: { flex: 1, backgroundColor: canvas },
   content: { padding: SPACING.lg, paddingBottom: SPACING.xxl },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SPACING.lg },
   title: { color: COLORS.text, fontSize: FONT.xxl, fontWeight: '900' },
-  card: {
+  card: { ...relief,
     backgroundColor: COLORS.surface, borderRadius: RADIUS.lg, padding: SPACING.xl,
     alignItems: 'center', borderWidth: 1, borderColor: COLORS.border, marginBottom: SPACING.lg,
   },

@@ -1,3 +1,4 @@
+import { RaceHero, navy, canvas } from './RaceBrand';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
@@ -217,9 +218,7 @@ export default function QuintePlusScreen({ navigation }) {
 
         <TrialBanner />
 
-        <Text style={styles.raceMeta}>
-          {featured.race.number} · {featured.track.name} · {featured.race.name}
-        </Text>
+        <RaceHero compact eyebrow={featured.track.name} title={featured.race.name} subtitle={String(featured.race.number)}/>
 
         {/* Hero combination */}
         <LockCard locked={isLocked} onUnlockPress={goPaywall} label="Combinaison nationale verrouillée">
@@ -274,7 +273,7 @@ export default function QuintePlusScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.background },
+  safe: { flex: 1, backgroundColor: canvas },
   center: { alignItems: 'center', justifyContent: 'center' },
   muted: { color: COLORS.textMuted },
   content: { padding: SPACING.md, paddingBottom: SPACING.xxl },
@@ -293,7 +292,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: RADIUS.pill,
   },
-  ratePillPending: { backgroundColor: COLORS.primary },
+  ratePillPending: { backgroundColor: navy },
   ratePillText: { color: COLORS.onAccent, fontWeight: '900', fontSize: FONT.sm, flexShrink: 1 },
   emptyContent: { flex: 1, padding: SPACING.md },
   emptyState: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: SPACING.sm, padding: SPACING.xl },

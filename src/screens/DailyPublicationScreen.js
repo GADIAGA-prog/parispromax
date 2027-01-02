@@ -1,9 +1,11 @@
+import { RaceHero, navy, canvas, relief } from './RaceBrand';
 import React, { useCallback, useEffect, useState } from 'react';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ActivityIndicator,
   Pressable,
   RefreshControl,
-  SafeAreaView,
+
   ScrollView,
   StyleSheet,
   Text,
@@ -75,8 +77,8 @@ export default function DailyPublicationScreen({ navigation }) {
     return (
       <SafeAreaView style={styles.safe}>
         <ScrollView contentContainerStyle={styles.lockedContent}>
-          <Text style={styles.pageKicker}>PUBLICATION PREMIUM</Text>
-          <Text style={styles.pageTitle}>Tous les pronostics</Text>
+          <RaceHero compact eyebrow="Publication premium" title="Tous les pronostics"/>
+
           <Text style={styles.pageIntro}>Programme national, ECD, sélections Podium + 2 et arrivées officielles au fil de la journée.</Text>
           <LockCard locked label="Publication réservée aux abonnés" onUnlockPress={() => navigation.navigate('Paywall')} />
         </ScrollView>
@@ -94,12 +96,10 @@ export default function DailyPublicationScreen({ navigation }) {
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} tintColor={COLORS.accent} />}
       >
-        <View style={styles.hero}>
-          <Text style={styles.pageKicker}>PUBLICATION PREMIUM DU JOUR</Text>
-          <Text style={styles.pageTitle}>{formatDate(publication?.date)}</Text>
-          <Text style={styles.pageIntro}>Les résultats officiels se joignent automatiquement dès leur publication.</Text>
+        <RaceHero compact eyebrow="Publication premium du jour" title="Pronostics" subtitle={formatDate(publication?.date)}>
+
           {publication?.resultsAvailable ? <Text style={styles.liveResult}>{publication.resultsAvailable} résultat{publication.resultsAvailable > 1 ? 's' : ''} disponible{publication.resultsAvailable > 1 ? 's' : ''}</Text> : null}
-        </View>
+        </RaceHero>
         {error ? (
           <View style={styles.errorBox}><Ionicons name="warning-outline" size={18} color={COLORS.gold} /><Text style={styles.errorText}>{error.message || 'La publication ne peut pas être chargée.'}</Text></View>
         ) : null}
@@ -115,12 +115,12 @@ export default function DailyPublicationScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   table: { width: 705, marginTop: 16, borderWidth: 1, borderColor: COLORS.border },
-  tableHeader: { flexDirection: 'row', backgroundColor: COLORS.primary },
+  tableHeader: { flexDirection: 'row', backgroundColor: navy },
   headerCell: { color: COLORS.white, fontSize: 12, fontWeight: '900', padding: 12 },
   tableRow: { flexDirection: 'row', backgroundColor: COLORS.surface, borderBottomWidth: 1, borderBottomColor: COLORS.border },
   alternate: { backgroundColor: '#EFF6F1' },
   cell: { padding: 12 },
-  safe: { flex: 1, backgroundColor: COLORS.background },
+  safe: { flex: 1, backgroundColor: canvas },
   center: { alignItems: 'center', justifyContent: 'center' },
   content: { padding: SPACING.md, paddingBottom: SPACING.xxl },
   lockedContent: { padding: SPACING.lg, gap: SPACING.md },
@@ -129,7 +129,7 @@ const styles = StyleSheet.create({
   pageTitle: { color: COLORS.text, fontSize: FONT.xxl, fontWeight: '900', marginTop: 4, textTransform: 'capitalize' },
   pageIntro: { color: COLORS.textMuted, fontSize: FONT.sm, lineHeight: 19, marginTop: 5 },
   liveResult: { alignSelf: 'flex-start', color: COLORS.primary, backgroundColor: '#DDF5E8', borderRadius: RADIUS.pill, paddingHorizontal: SPACING.sm, paddingVertical: 5, marginTop: SPACING.sm, fontSize: 11, fontWeight: '900' },
-  raceCard: { backgroundColor: COLORS.surface, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: COLORS.border, padding: SPACING.md, marginBottom: SPACING.md },
+  raceCard: { ...relief, backgroundColor: COLORS.surface, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: COLORS.border, padding: SPACING.md, marginBottom: SPACING.md },
   nationalCard: { borderColor: 'rgba(16,185,129,0.5)', backgroundColor: '#F1FAF5' },
   cardTopline: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: SPACING.sm },
   gameLabel: { color: COLORS.accent, fontSize: 10, fontWeight: '900', letterSpacing: .8 },
@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
   selectionTitle: { color: COLORS.textMuted, fontSize: 9, letterSpacing: .8, fontWeight: '900', marginTop: SPACING.md },
   numbers: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: SPACING.sm },
   numberWrap: { width: 43, alignItems: 'center' },
-  pickBall: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.primary },
+  pickBall: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: navy },
   pickNumber: { color: COLORS.white, fontSize: FONT.sm, fontWeight: '900' },
   pickName: { color: COLORS.textMuted, fontSize: 8, marginTop: 3, textAlign: 'center' },
   arrivalRow: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: SPACING.sm, paddingTop: SPACING.sm, borderTopWidth: 1, borderTopColor: COLORS.border },

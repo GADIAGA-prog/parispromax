@@ -1,6 +1,9 @@
+import { Masthead, RaceHero, RaceTabs, navy, lime, canvas, relief } from './RaceBrand';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
+  AppState,
+  Alert,
   Text,
   StyleSheet,
   FlatList,
@@ -40,12 +43,16 @@ export default function HomeScreen({ navigation }) {
   const [ecdProfile, setEcdProfile] = useState(null);
   const [ecdSelectionMode, setEcdSelectionMode] = useState(null);
 
+  const [ecdBulletin, setEcdBulletin] = useState(null);
+  const requestId = React.useRef(0);
   const fetchData = useCallback(async () => {
+    const id = ++requestId.current;
     const [nationalState, ecdState, programState] = await Promise.allSettled([
       country ? api.nationalRace(country) : Promise.resolve(null),
       country ? api.ecdRaces(country) : Promise.resolve(null),
       api.races(),
     ]);
+    if (id !== requestId.current) return;
     const nationalResult = nationalState.status === 'fulfilled' ? nationalState.value : null;
     const ecdResult = ecdState.status === 'fulfilled' ? ecdState.value : null;
     const programResult = programState.status === 'fulfilled' ? programState.value : null;
@@ -82,12 +89,14 @@ export default function HomeScreen({ navigation }) {
         : null
     );
     if (ecdState.status === 'fulfilled' && programmesShareDate) {
+      setEcdBulletin(ecdResult);
       setEcdProfile(ecdResult?.profile || null);
       setEcdSelectionMode(ecdResult?.selectionMode || null);
       setEcdError(null);
     } else {
       // The full programme remains useful, but its races are not relabelled as
       // ECD when the official country payload cannot be verified.
+      setEcdBulletin(null);
       setEcdProfile(null);
       setEcdSelectionMode(null);
       setEcdError(
@@ -105,6 +114,20 @@ export default function HomeScreen({ navigation }) {
     })();
   }, [fetchData]);
 
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', status => {
+      if (status === 'active' && navigation.isFocused()) void fetchData();
+    });
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active' && navigation.isFocused()) void fetchData();
+    }, 120000);
+    return () => { subscription.remove(); clearInterval(timer); };
+  }, [fetchData, navigation]);
+
+  const bulletin = ecdBulletin?.country === country ? ecdBulletin : null;
+  const paper = bulletin?.upcoming || bulletin;
+  const journals = (paper?.journals || []).filter(item => /^https:\/\//i.test(item.url) && +item.meeting > 0);
+  const journalDate = paper?.date ? paper.date.split('-').reverse().join('/') : '';
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     await fetchData();
@@ -169,20 +192,12 @@ export default function HomeScreen({ navigation }) {
 
   const fcfa = (eur) => `${Math.round((eur * 655.957) / 1000) * 1000}`.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
+  const [scope,setScope] = useState('all');
   if (loading) {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.title}>Aujourd'hui</Text>
-            <Text style={styles.subtitle}>Course nationale · Toutes les courses</Text>
-          </View>
-          <Image
-            source={require('../../assets/logo-emblem-app.png')}
-            style={styles.headerLogo}
-            resizeMode="contain"
-          />
-        </View>
+        <Masthead/>
+
         <View style={styles.list}>
           <TrackCardSkeleton />
           <TrackCardSkeleton />
@@ -194,21 +209,7 @@ export default function HomeScreen({ navigation }) {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.title}>Aujourd'hui</Text>
-          <Text style={styles.subtitle}>Course nationale · Toutes les courses</Text>
-        </View>
-        <Pressable
-          style={styles.subscribeBtn}
-          onPress={() => navigation.navigate('Paywall')}
-          accessibilityRole="button"
-          accessibilityLabel={hasPaid ? 'Prolonger mon abonnement' : "S'abonner"}
-        >
-          <Ionicons name="diamond" size={16} color={COLORS.white} />
-          <Text style={styles.subscribeText}>{hasPaid ? 'Prolonger' : "S'abonner"}</Text>
-        </Pressable>
-      </View>
+      <Masthead action={hasPaid?'Prolonger':'Voir les offres'} onPress={()=>navigation.navigate('Paywall')} />
 
       <TrialBanner />
 
@@ -222,25 +223,18 @@ export default function HomeScreen({ navigation }) {
       )}
 
       <FlatList
-        data={tracks}
+        data={scope==='ecd'?tracks.map((t,i)=>({...t,originalMeeting:i+1,races:(t.races||[]).filter(r=>r.ecd)})).filter(t=>t.races.length):tracks}
         keyExtractor={(t) => t.id}
         contentContainerStyle={styles.list}
         ListHeaderComponent={
           <View>
-            <View style={styles.raceVisualRow}>
-              <View style={styles.raceVisualCard}>
-                <Image source={require('../../assets/race-flat.jpg')} style={styles.raceVisualImage} />
-                <View style={styles.raceVisualShade}>
-                  <Text style={styles.raceVisualLabel}>COURSES DE PLAT</Text>
-                </View>
-              </View>
-              <View style={styles.raceVisualCard}>
-                <Image source={require('../../assets/race-harness.jpg')} style={styles.raceVisualImage} />
-                <View style={styles.raceVisualShade}>
-                  <Text style={styles.raceVisualLabel}>TROT ATTELÉ</Text>
-                </View>
-              </View>
-            </View>
+            <RaceHero eyebrow={national?.betType || 'Programme du jour'}
+              title={national?.race?.name || 'Courses du jour'}
+              subtitle={[national?.race?.track,national?.race?.time,national?.race?.distance].filter(Boolean).join(' · ')}
+              source={/trot|attel/i.test(national?.race?.type||'')?require('../../assets/race-harness.jpg'):require('../../assets/race-flat.jpg')}
+              action={national?.race?'Voir la course':'Voir les résultats'}
+              onPress={national?.race?openNationalRace:()=>navigation.navigate('Résultats')} />
+
             <Pressable
               style={styles.dailyPublicationCta}
               onPress={() => navigation.navigate(hasAccess ? 'PublicationDuJour' : 'Paywall')}
@@ -315,7 +309,8 @@ export default function HomeScreen({ navigation }) {
             </View>
             <View style={styles.ecdHeading}>
               <Text style={styles.sectionKicker}>PROGRAMME COMPLET · COURSES EN DIRECT</Text>
-              <Text style={styles.sectionTitle}>Toutes les courses du jour</Text>
+              <Text style={styles.sectionTitle}>Programme des réunions</Text>
+              <RaceTabs value={scope} onChange={setScope} items={[['all','Toutes'],['ecd','ECD · '+programmeStats.ecdRaces]]}/>
               <Text style={styles.ecdHelp}>
                 {programmeStats.races
                   ? `${programmeStats.races} courses dans ${programmeStats.meetings} réunion${programmeStats.meetings > 1 ? 's' : ''}. `
@@ -324,15 +319,33 @@ export default function HomeScreen({ navigation }) {
                   ? 'Le programme complet est momentanément indisponible ; les courses ECD déjà publiées restent affichées.'
                   : ecdError
                     ? 'Les courses restent disponibles, mais le marquage ECD officiel est momentanément indisponible.'
+                    : bulletin?.programStatus === 'source-unavailable'
+                      ? 'Connexion à l’opérateur indisponible. Nouvelle tentative automatique.'
+                    : bulletin?.programStatus === 'source-not-configured'
+                      ? 'Aucune source ECD automatique pour ce pays.'
+                    : bulletin?.programStatus === 'races-not-ingested'
+                      ? 'Journal ECD disponible. Les courses seront affichées dès réception des partants.'
                     : ecdSelectionMode === 'official-country-program'
                       ? `${programmeStats.ecdRaces} courses appartiennent au programme ECD officiel de votre opérateur.`
                       : ecdSelectionMode === 'country-validated'
                         ? `${programmeStats.ecdRaces} courses ECD sont validées pour votre pays.`
-                        : 'Le programme ECD officiel du pays est en attente de publication.'}
+                        : 'Aucune réunion ECD confirmée aujourd’hui pour ce pays.'}
                 {ecdProfile?.unitStake
                   ? ` Mise de base ECD : ${ecdProfile.unitStake.toLocaleString('fr-FR')} FCFA.`
                   : ''}
               </Text>
+              {journals.length ? (
+                <View style={styles.ecdPapers}>
+                  <Text style={styles.nationalTitle}>{bulletin?.upcoming ? 'Prochain programme ECD' : 'Journaux ECD'} · {journalDate}</Text>
+                  {journals.map(item => (
+                    <Pressable key={item.url} accessibilityRole="link" style={styles.ecdPaper}
+                      onPress={() => WebBrowser.openBrowserAsync(item.url).catch(() => Alert.alert('Journal indisponible', 'Veuillez réessayer dans quelques instants.'))}>
+                      <Ionicons name="document-text-outline" size={19} color="#c4fa47" />
+                      <Text style={styles.journalText}>Réunion R{item.meeting} · Ouvrir le PDF</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
               {ecdError ? (
                 <View style={styles.ecdUnavailable}>
                   <Ionicons name="warning-outline" size={17} color={COLORS.gold} />
@@ -345,7 +358,7 @@ export default function HomeScreen({ navigation }) {
           </View>
         }
         renderItem={({ item, index }) => (
-          <TrackCard track={item} meetingNumber={index + 1} onRacePress={openProgramRace} />
+          <TrackCard track={item} meetingNumber={item.originalMeeting || index + 1} onRacePress={openProgramRace} />
         )}
         refreshControl={
           <RefreshControl
@@ -358,7 +371,7 @@ export default function HomeScreen({ navigation }) {
           <View style={styles.empty}>
             <Ionicons name="calendar-outline" size={40} color={COLORS.textFaint} />
             <Text style={styles.emptyText}>
-              {programError || ecdError
+              {scope==='ecd'?'Aucune course ECD à afficher pour le moment.':programError || ecdError
                 ? 'Aucune course disponible pour le moment. Tirez pour réessayer.'
                 : 'Aucune course publiée pour le moment. Tirez pour actualiser.'}
             </Text>
@@ -370,7 +383,7 @@ export default function HomeScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.background },
+  safe: { flex: 1, backgroundColor: canvas },
   center: { alignItems: 'center', justifyContent: 'center' },
   loadingText: { color: COLORS.textMuted, marginTop: SPACING.md },
   header: {
@@ -446,7 +459,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '900',
   },
-  nationalBundle: {
+  nationalBundle: { ...relief,
     padding: SPACING.sm,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -474,6 +487,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
     paddingBottom: SPACING.md,
   },
+  ecdPapers: { gap: 10, marginVertical: 12 },
+  ecdPaper: { backgroundColor: '#102849', flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 12, padding: 14, elevation: 3 },
   ecdHelp: { color: COLORS.textMuted, fontSize: FONT.sm - 1, lineHeight: 17, marginTop: 4 },
   ecdUnavailable: {
     flexDirection: 'row',
@@ -505,7 +520,7 @@ const styles = StyleSheet.create({
     height: 126,
     overflow: 'hidden',
     borderRadius: RADIUS.lg,
-    backgroundColor: COLORS.primary,
+    backgroundColor: navy,
   },
   raceVisualImage: { width: '100%', height: '100%' },
   raceVisualShade: {
@@ -518,9 +533,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(6, 37, 28, 0.72)',
   },
   raceVisualLabel: { color: COLORS.white, fontSize: 9, fontWeight: '900', letterSpacing: 0.8 },
-  dailyPublicationCta: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, backgroundColor: COLORS.primary, borderRadius: RADIUS.lg, padding: SPACING.md, marginBottom: SPACING.xl },
+  dailyPublicationCta: { ...relief, flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, backgroundColor: navy, borderRadius: RADIUS.lg, padding: SPACING.md, marginBottom: SPACING.xl },
   dailyPublicationIcon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(251,191,36,.14)' },
-  dailyPublicationKicker: { color: COLORS.gold, fontSize: 9, fontWeight: '900', letterSpacing: 1 },
+  dailyPublicationKicker: { color: lime, fontSize: 9, fontWeight: '900', letterSpacing: 1 },
   dailyPublicationTitle: { color: COLORS.white, fontSize: FONT.sm, fontWeight: '900', marginTop: 2 },
   dailyPublicationText: { color: '#BED0C8', fontSize: 10, marginTop: 2 },
 });
