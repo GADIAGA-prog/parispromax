@@ -1,0 +1,25 @@
+name: Publish compatible Android update
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  update:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.16.0
+          cache: npm
+      - run: npm ci
+      - name: Check direct APK channel and app version
+        run: |
+          node -e "const a=require('./app.json').expo,e=require('./eas.json').build['production-apk']; if (a.android.package!=='com.parispromax.app'||a.version!=='1.3.1'||e.channel!=='android-direct'||a.runtimeVersion.policy!=='appVersion') process.exit(1)"
+      - name: Publish JavaScript to Android direct installs
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EXPO_PUBLIC_DISTRIBUTION_CHANNEL: direct
+        run: npx --yes eas-cli@28.5.0 update --platform android --channel android-direct --environment production --message "ParisPromax Android et ECD ${GITHUB_SHA::7}" --non-interactive
