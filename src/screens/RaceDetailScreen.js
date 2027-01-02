@@ -1,3 +1,4 @@
+import { RaceHero, canvas } from './RaceBrand';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -167,21 +168,21 @@ export default function RaceDetailScreen({ route, navigation }) {
         <TrialBanner />
 
         {/* Race header */}
-        <View style={styles.head}>
-          <Text style={styles.race}>{displayedRace.name}</Text>
-          <Text style={styles.sub}>
+        <RaceHero compact eyebrow="Fiche de course" title={displayedRace.name}>
+
+          <Text style={[styles.sub,{color:"#ffffff"}]}>
             {reference ? `${reference} · ` : ''}{trackName} · {displayedRace.distance}
             {displayedRace.time ? ` · 🕐 ${displayedRace.time}` : ''}
           </Text>
           {(displayedRace.type || displayedRace.autostart) ? (
-            <Text style={styles.raceType}>
+            <Text style={[styles.raceType,{color:"#ffffff"}]}>
               🏇 {displayedRace.type || 'Course'}
               {displayedRace.autostart ? ' · Autostart' : ''}
               {displayedRunnerCount > 0 ? ` · ${displayedRunnerCount} partants` : ''}
             </Text>
           ) : null}
           {displayedRace.prize ? (
-            <Text style={styles.prize}>
+            <Text style={[styles.prize,{color:"#ffffff"}]}>
               💰 {Number(displayedRace.prize).toLocaleString('fr-FR')} € (≈{' '}
               {(Math.round((displayedRace.prize * 655.957) / 1000) * 1000).toLocaleString('fr-FR')} F CFA)
             </Text>
@@ -190,7 +191,7 @@ export default function RaceDetailScreen({ route, navigation }) {
             <Ionicons name={cond.icon} size={12} color="#0f172a" />
             <Text style={styles.condText}>Terrain {cond.label}</Text>
           </View>
-        </View>
+        </RaceHero>
 
         {winners.length ? (
           <View style={[styles.resultBox, !resultComplete && styles.resultBoxPartial]}>
@@ -286,7 +287,7 @@ export default function RaceDetailScreen({ route, navigation }) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.background },
+  safe: { flex: 1, backgroundColor: canvas },
   content: { padding: SPACING.md, paddingBottom: SPACING.xxl },
   head: {
     marginTop: SPACING.sm,

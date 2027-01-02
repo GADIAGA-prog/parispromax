@@ -842,11 +842,38 @@ function renderPlans() {
   $$('[data-plan]').forEach((button) => button.addEventListener('click', () => startPayment(button.dataset.plan)));
 }
 
+let ecdRequest = 0;
+function ecdDay(date) {
+  return new Intl.DateTimeFormat('fr-FR', {day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(date+'T00:00:00Z'));
+}
+function journalCards(program) {
+  return (program?.journals || []).map(({meeting,url}) => {
+    const href = safeHttpUrl(url);
+    if (!href || !Number.isInteger(+meeting) || +meeting < 1) return '';
+    return `<a class="ecd-paper" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">
+      <b>R${+meeting}</b><span>Réunion ${+meeting}<small>${escapeHtml(ecdDay(program.date))}</small></span>
+      <strong>Ouvrir le PDF ↗︎</strong></a>`;
+  }).join('');
+}
+function ecdNotice(data) {
+  if (data.programStatus==='source-unavailable') return 'La connexion à l’opérateur a échoué. Nouvelle tentative automatique.';
+  if (data.programStatus==='source-not-configured') return 'Aucune source ECD automatique pour ce pays. Consultez les analyses du jour.';
+  if (data.journals?.length) return 'Le journal officiel est disponible. Les courses apparaîtront dès la réception des données des partants.';
+  return 'Aucune réunion ECD confirmée pour le '+ecdDay(data.date)+'.';
+}
 async function loadRaces() {
+  const request = ++ecdRequest;
   const list = $('#race-list');
-  list.innerHTML = '<div class="skeleton-line"></div><div class="skeleton-line"></div><div class="skeleton-line"></div>';
+  if (!state.ecdData) list.innerHTML = '<div class="skeleton-line"></div>';
   try {
     const data = await api(`/races/ecd?country=${encodeURIComponent(state.nationalCountry)}`, { auth: false });
+    if (request !== ecdRequest) return;
+    const changedDay = state.raceDate && data.date !== state.raceDate;
+    if (changedDay || !state.ecdData) {
+      state.selectedRaceId = null;
+      $('#race-detail').innerHTML = initialRaceDetail;
+    }
+    state.ecdData = data;
     state.racetracks = data.racetracks || [];
     state.raceDate = data.meta?.date || null;
     state.raceDate = data.date || state.raceDate;
@@ -862,16 +889,16 @@ async function loadRaces() {
         ? ` Mise de base : ${formatFcfa(data.profile.unitStake)}.`
         : ' Mise à confirmer.';
       const meetings = (data.meetings || []).map((meeting) => `R${meeting}`).join(' et ');
-      const status = data.selectionMode === 'official-country-program'
+      const status = !state.racetracks.length ? ecdNotice(data) : data.selectionMode === 'official-country-program'
         ? `Programme officiel ${data.operator || country.name}${meetings ? ` : ${meetings}` : ''}.`
         : data.selectionMode === 'country-validated'
           ? 'Programme ECD validé spécifiquement pour votre pays.'
-          : 'Le programme officiel de votre pays est en attente de publication.';
+          : 'Programme ECD du jour.';
       ecdDescription.textContent = `${status}${stake}`;
     }
     const programLinks = $('#ecd-program-links');
     if (programLinks) {
-      programLinks.innerHTML = (data.journals || []).map((journal) => {
+      programLinks.innerHTML = (state.racetracks.length ? data.journals || [] : []).map((journal) => {
         const url = safeHttpUrl(journal.url);
         return url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Programme officiel R${escapeHtml(journal.meeting)} ↗</a>` : '';
       }).join('');
@@ -880,11 +907,21 @@ async function loadRaces() {
     buildMemberNotifications();
     front.ecdError = false;
   } catch (error) {
-    front.ecdError = true;
-    list.innerHTML = `<div class="empty-state"><p>${escapeHtml(error.message)}</p></div>`;
+    if (request !== ecdRequest) return;
+    if (state.ecdData?.date === new Date().toISOString().slice(0,10)) {
+      $('#ecd-program-description').textContent = 'Dernier programme reçu aujourd’hui. Actualisation momentanément indisponible.';
+      renderRaces();
+    } else {
+      state.racetracks = [];
+      state.ecdData = null;
+      front.ecdError = true;
+      $('#ecd-program-links').replaceChildren();
+      $('#ecd-program-description').textContent = 'Connexion au programme ECD indisponible. Utilisez le bouton Actualiser.';
+      $('#race-count').textContent = 'Connexion interrompue';
+      list.innerHTML = `<div class="empty-state"><p>${escapeHtml(error.message)}</p></div>`;
+    }
   } finally {
-    await loadNationalSpotlight();
-    renderDailyPublication();
+    if (request === ecdRequest) { await loadNationalSpotlight(); renderDailyPublication(); }
   }
 }
 
@@ -1199,13 +1236,26 @@ function grandCarnetOutcomeMarkup(outcome, result = {}) {
   </section>`;
 }
 
+const initialRaceDetail = $('#race-detail')?.innerHTML || '';
 function renderRaces() {
   const list = $('#race-list');
   const count = state.racetracks.reduce((total, track) => total + (track.races || []).length, 0);
   const countNode = $('#race-count');
-  if (countNode) countNode.textContent = `${count} course${count > 1 ? 's' : ''} · faites défiler pour toutes les voir`;
-  if (!state.racetracks.length) {
-    list.innerHTML = '<div class="empty-state"><p>Aucune course disponible actuellement.</p></div>';
+  if (countNode) countNode.textContent = count === 1 ? '1 course' : `${count} courses · faites défiler pour toutes les voir`;
+  const data = state.ecdData;
+  const empty = !count && !state.selectedRaceId;
+  $('#ecd .race-workspace').classList.toggle('ecd-empty', empty);
+  if (!count) {
+    const next = data?.upcoming;
+    const program = next || data;
+    const cards = journalCards(program);
+    countNode.textContent = cards ? (next ? 'Prochain programme' : 'Programme du jour') : 'Aucune réunion confirmée';
+    list.innerHTML = cards ? `<div class="ecd-next">
+      <span class="section-kicker">${escapeHtml(program.operator || 'Programme officiel')}</span>
+      <h3>${next ? 'Prochaines réunions' : 'Journaux du jour'}</h3>
+      <div class="ecd-papers">${cards}</div>
+      <p>${next ? 'Ces réunions concernent le '+ecdDay(next.date)+'. Les courses et les pronostics seront affichés à leur date, dès leur disponibilité.' : 'Le programme se met à jour automatiquement.'}</p>
+      </div>` : '<div class="ecd-next"><h3>Consulter les autres courses</h3><p>Les analyses et les résultats restent accessibles.</p><a class="button button-primary" href="#publications">Analyses du jour →</a></div>';
     return;
   }
   list.innerHTML = state.racetracks.map((track, trackIndex) => `
@@ -1861,7 +1911,11 @@ function showFrontList() {
     return button;
   });
   list.replaceChildren(...nodes);
-  if (!nodes.length) list.textContent=results?'Aucune arrivée officielle disponible.':'Programme en attente de publication.';
+  if (!nodes.length && !results && (front.view==='ecd' || state.ecdData?.upcoming)) {
+    const next = state.ecdData?.upcoming;
+    const text = next ? 'Journaux ECD du '+ecdDay(next.date) : 'Consulter le programme ECD';
+    list.innerHTML = `<a class="button button-primary" href="#ecd">${escapeHtml(text)} →</a>`;
+  } else if (!nodes.length) list.textContent=results?'Aucune arrivée officielle disponible.':'Aucune course confirmée pour cette date.';
 }
 function openSection(id) {
   const target=document.getElementById(id);
@@ -1942,11 +1996,13 @@ async function selectRace(id, requestedMode = null) {
       try { prediction = await api(`/races/${encodeURIComponent(id)}/prediction`); }
       catch (error) { predictionError = error; }
     }
+    if (state.selectedRaceId !== id) return;
     renderRaceDetail(context, detail, prediction, predictionError);
     if (window.matchMedia('(max-width: 980px)').matches) {
       detailNode.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   } catch (error) {
+    if (state.selectedRaceId !== id) return;
     detailNode.innerHTML = `<div class="empty-state"><h3>Détail indisponible</h3><p>${escapeHtml(error.message)}</p></div>`;
   }
 }
@@ -2541,6 +2597,7 @@ function bindEvents() {
   $('.performance-disclosure').addEventListener('toggle',()=>void loadSuccessRate());
   const refreshVisible=()=>{
     if (document.hidden) return;
+    if (state.raceDate !== new Date().toISOString().slice(0,10)) void loadRaces();
     if (!$('#resultats').hidden || front.view==='history') {
       renderResults();
       if(front.view==='history')showFrontList();
@@ -2654,6 +2711,11 @@ function bindEvents() {
     front.national=null;
     state.results=[];
     state.racetracks=[];
+    state.ecdData=null;
+    state.selectedRaceId=null;
+    $('#race-detail').innerHTML=initialRaceDetail;
+    $('#ecd-program-links').replaceChildren();
+    $('#ecd-program-description').textContent='Recherche du programme…';
     updateHeroRace();
     localStorage.setItem('ppm_quinte_country', state.nationalCountry);
     loadRaces()

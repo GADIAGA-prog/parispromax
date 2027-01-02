@@ -1,6 +1,8 @@
+import { RaceHero, canvas } from './RaceBrand';
 import React, { useState } from 'react';
 import {
   View,
+  ScrollView,
   Text,
   TextInput,
   StyleSheet,
@@ -58,11 +60,10 @@ export default function AgeGateScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <KeyboardAvoidingView style={styles.content} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={styles.icon}>
-          <Ionicons name="shield-checkmark" size={48} color={COLORS.gold} />
-        </View>
-        <Text style={styles.title}>Accès réservé aux adultes</Text>
+      <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <RaceHero compact eyebrow="18 ans et plus" title="Accès réservé aux adultes"/>
+
         <Text style={styles.text}>
           ParisPromax présente des analyses et pronostics hippiques, sans effectuer ni encaisser de pari. Les jeux d’argent comportent des risques et sont interdits aux mineurs.
         </Text>
@@ -86,14 +87,15 @@ export default function AgeGateScreen() {
           <Text style={styles.link}>Conseils de jeu responsable</Text>
         </Pressable>
         <Text style={styles.footer}>En continuant, vous acceptez les conditions d’utilisation et confirmez avoir au moins 18 ans.</Text>
+      </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.background },
-  content: { flex: 1, justifyContent: 'center', padding: SPACING.xl },
+  safe: { flex: 1, backgroundColor: canvas },
+  content: { flexGrow: 1, justifyContent: 'center', padding: SPACING.xl },
   icon: {
     width: 92, height: 92, borderRadius: 46, alignSelf: 'center', alignItems: 'center', justifyContent: 'center',
     backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border, marginBottom: SPACING.lg,

@@ -162,47 +162,76 @@ router.post('/api/scrape', async (req, res) => {
   }
 });
 
-// JSON API: all payments (most recent first), with user phone joined.
-router.get('/api/payments', async (req, res) => {
-  const status = req.query.status;
-  const where = status ? { status } : {};
-  const payments = await prisma.payment.findMany({
-    where,
-    orderBy: { createdAt: 'desc' },
-    take: 500,
-    include: { user: { select: { phone: true } } },
-  });
-  res.json({ payments });
-});
+// Directory restricted by requireAdmin above. Keep names and phone searches out of URL logs.
+const memberCountries = require('../../../shared/countries.json');
+const { getPlan } = require('../plans');
+const memberSelect = {
+  id:true, firstName:true, lastName:true, phone:true, country:true, createdAt:true,
+  subscriptions:{
+    select:{status:true,plan:true,createdAt:true,currentPeriodEnd:true},
+    orderBy:[{currentPeriodEnd:'desc'},{createdAt:'desc'}],
+  },
+};
+function memberView({subscriptions, ...profile}, now) {
+  const active = subscriptions.find(s=>s.status==='active' && s.currentPeriodEnd > now);
+  const sub = active || subscriptions.find(s=>s.currentPeriodEnd) || subscriptions[0];
+  const status = active ? 'Actif' : sub?.currentPeriodEnd && sub.currentPeriodEnd <= now ? 'Expiré' : 'Non abonné';
+  return {
+    ...profile, status, plan: sub ? (getPlan(sub.plan)?.label || (sub.plan==='referral-bonus'?'Bonus parrainage':sub.plan)) : null,
+    subscribedAt:sub?.createdAt, expiresAt:sub?.currentPeriodEnd,
+    countryName:memberCountries.find(c=>c.code===profile.country)?.name || profile.country,
+  };
+}
 
-router.get('/api/stats', async (req, res) => {
+router.post('/api/members', express.json(), async (req,res)=>{
+  res.set('Cache-Control','private, no-store');
+  const now = new Date();
+  const today = new Date(now.toISOString().slice(0,10)+'T00:00:00Z');
+  const pageSize = 25;
+  const { q='', country='', status='', day='', page=1, id } = req.body || {};
+  const active = { subscriptions:{some:{status:'active',currentPeriodEnd:{gt:now}}} };
   try {
-    const [total, success, pending, failed] = await Promise.all([
-      prisma.payment.count(),
-      prisma.payment.count({ where: { status: 'success' } }),
-      prisma.payment.count({ where: { status: 'pending' } }),
-      prisma.payment.count({ where: { status: 'failed' } }),
+    if (id !== undefined) {
+      if (typeof id !== 'string' || !id || id.length>100) return res.status(400).json({error:'Identifiant invalide'});
+      const member = await prisma.user.findUnique({where:{id},select:{
+        ...memberSelect,birthDate:true,birthPlace:true,trialStartedAt:true,referralCode:true,
+        referralUsed:{select:{status:true,sponsor:{select:{referralCode:true}}}},
+        _count:{select:{referralsMade:true}},
+      }});
+      if (!member) return res.status(404).json({error:'Membre introuvable'});
+      return res.json({member:memberView(member,now)});
+    }
+    if (![q,country,status,day].every(s=>typeof s==='string' && s.length<=100) ||
+        !Number.isSafeInteger(page) || page<1 || page>1000000 || !['','active','inactive'].includes(status)) {
+      return res.status(400).json({error:'Filtre invalide'});
+    }
+    const AND=[];
+    if (country) AND.push({country});
+    if (status) AND.push(status==='active'?active:{NOT:active});
+    if (day) {
+      const start=new Date(day+'T00:00:00Z');
+      if (!Number.isFinite(+start) || start.toISOString().slice(0,10)!==day) return res.status(400).json({error:'Date invalide'});
+      AND.push({createdAt:{gte:start,lt:new Date(+start+86400000)}});
+    }
+    const query=q.trim();
+    const tokens=/^[+0-9 ().-]+$/.test(query)?[query.replace(/[^0-9]/g,'')]:query.split(/\s+/).slice(0,6);
+    const mode=/^postgres(ql)?:/.test(process.env.DATABASE_URL || '')?{mode:'insensitive'}:{};
+    for (const term of tokens.filter(Boolean)) {
+      const part={contains:term.replace(/[\\%_]/g,'\\$&'),...mode};
+      AND.push({OR:[{firstName:part},{lastName:part},{phone:part},{id:part},{referralCode:part}]});
+    }
+    const where=AND.length?{AND}:{};
+    const [total,subscribers,signups,count] = await Promise.all([
+      prisma.user.count(),prisma.user.count({where:active}),
+      prisma.user.count({where:{createdAt:{gte:today}}}),prisma.user.count({where}),
     ]);
-    const revenueAgg = await prisma.payment.aggregate({
-      where: { status: 'success' },
-      _sum: { amount: true },
-    });
-    const users = await prisma.user.count();
-    const activeSubs = await prisma.subscription.count({
-      where: { status: 'active', currentPeriodEnd: { gt: new Date() } },
-    });
-    res.json({
-      total,
-      success,
-      pending,
-      failed,
-      revenue: revenueAgg._sum.amount || 0,
-      users,
-      activeSubs,
-    });
-  } catch (e) {
-    console.error('admin stats error', e);
-    res.status(500).json({ error: 'Erreur lors du calcul des statistiques' });
+    const pages=Math.max(1,Math.ceil(count/pageSize));
+    const current=Math.min(page,pages);
+    const users=await prisma.user.findMany({where,select:memberSelect,orderBy:[{createdAt:'desc'},{id:'desc'}],
+      skip:(current-1)*pageSize,take:pageSize});
+    res.json({total,subscribers,signups,count,page:current,pages,members:users.map(u=>memberView(u,now))});
+  } catch {
+    res.status(500).json({error:'Impossible de charger les membres. Réessayez.'});
   }
 });
 
@@ -612,20 +641,58 @@ const DASHBOARD_HTML = `<!doctype html>
   .muted{color:var(--muted);font-size:13px;margin-left:8px}
   button,select,input{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 12px}
   button{cursor:pointer}
+  #directory h2,.pp-admin .wrap>h2{color:#10264b;font:28px var(--face);text-transform:uppercase;margin:0 0 15px}
+  #directory #term{flex:1 1 280px;min-width:0}
+  #directory .cards{gap:12px;margin-bottom:18px}
+  #directory .filters label{font-size:13px}
+  #directory .filters button[type=submit]{background:#c4fa47;color:#07152c;font-weight:bold}
+  #directory button:disabled{opacity:.45;cursor:default}
+  #directory .pager{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 36px;font-size:14px}
+  #pageInfo{margin-right:auto}
+  #directory small{display:block;color:#425673;font-size:12px}
+  #directory td{color:#142746;max-width:245px}
+  #directory .active-sub{color:#086243;background:#d8faeb;padding:3px 8px;border-radius:9px}
+  #memberDialog{border:0;border-radius:20px;max-height:85vh;color:#142746;padding:22px;width:min(580px,94vw)}
+  #memberDialog::backdrop{background:#07152cbc}
+  #memberDialog form{text-align:right}
+  #memberInfo dl{display:grid;grid-template-columns:40% 1fr;gap:10px;font-size:14px}
+  #memberInfo dt{color:#496281}#memberInfo dd{margin:0;font-weight:600;min-width:0;overflow-wrap:anywhere}
+  @media(max-width:740px){
+    #directory table,#directory tbody,#directory tr{display:block;min-width:0;width:100%}
+    #directory thead{display:none}
+    #directory tr{padding:10px;border-bottom:2px solid #ccd9ed}
+    #directory td{display:flex;align-items:center;justify-content:space-between;gap:8px;max-width:none;border:none;padding:5px;text-align:right}
+    #directory td::before{content:attr(data-label);color:#496281;flex-shrink:0}
+    #directory .filters input,#directory .filters select,#directory .filters label{width:100%}
+    #pageInfo{width:100%}
+  }
 </style><link rel="stylesheet" href="/relief.css?v=20270101-4"></head>
 <body class="pp-admin">
 <header><a href="/"><img src="/assets/logo-emblem-128.png" width="44" height="44" alt="">PARISPRO<i>MAX</i></a><h1>Administration</h1><span id="now" style="color:#9fe3c8"></span></header>
 <div class="wrap">
-  <div class="cards" id="stats"></div>
+  <section id="directory">
+    <h2>Membres inscrits</h2>
+    <div class="cards" id="stats"></div>
+    <form class="filters" id="memberFilters">
+      <input type="search" id="term" maxlength="100" autocomplete="off" aria-label="Rechercher un membre" placeholder="Nom, prénom, téléphone ou identifiant"/>
+      <select id="mc" aria-label="Pays"><option value="">Tous les pays</option>${memberCountries.map(c=>'<option value="'+c.code+'">'+c.name+'</option>').join('')}</select>
+      <select id="ms" aria-label="Abonnement"><option value="">Tous les statuts</option><option value="active">Abonnés actifs</option><option value="inactive">Sans abonnement actif</option></select>
+      <label>Inscription <input type="date" id="md"/></label>
+      <button type="submit">Rechercher</button><button type="reset">Effacer</button>
+      <button id="refreshBtn" type="button">Actualiser</button>
+    </form>
+    <div class="pp-scroll"><table aria-label="Membres inscrits">
+      <thead><tr><th>Membre</th><th>Téléphone</th><th>Pays</th><th>Inscription (GMT)</th><th>Abonnement</th><th>Fiche</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <div class="pager"><span id="pageInfo" role="status"></span><button id="before">← Précédent</button><button id="after">Suivant →</button></div>
+    <dialog id="memberDialog" aria-labelledby="memberHeading">
+      <form method="dialog"><button>Fermer ×</button></form>
+      <h2 id="memberHeading">Fiche du membre</h2><div id="memberInfo"></div>
+    </dialog>
+  </section>
+  <h2>Gestion des courses et assistance</h2>
   <div class="filters">
-    <label>Filtrer : </label>
-    <select id="statusFilter">
-      <option value="">Tous</option>
-      <option value="success">Réussis</option>
-      <option value="pending">En attente</option>
-      <option value="failed">Échoués</option>
-    </select>
-    <button id="refreshBtn">↻ Rafraîchir</button>
     <button id="scrapeBtn" style="background:#10b981;color:#06251c;font-weight:800">🏇 Scraper les courses du jour</button>
     <button id="ingestBtn">⬇ Charger la démo</button>
     <span id="ingestMsg" class="muted"></span>
@@ -672,10 +739,6 @@ const DASHBOARD_HTML = `<!doctype html>
     </div>
     <div id="ecdList" class="muted" style="margin-top:10px"></div>
   </div>
-  <div class="pp-scroll"><table>
-    <thead><tr><th>Date</th><th>Téléphone</th><th>Transaction</th><th>Montant</th><th>Méthode</th><th>Statut</th></tr></thead>
-    <tbody id="rows"><tr><td colspan="6">Chargement…</td></tr></tbody>
-  </table></div>
 </div>
 <script nonce="{{CSP_NONCE}}">
   document.getElementById('now').textContent = new Date().toLocaleString('fr-FR');
@@ -700,46 +763,59 @@ const DASHBOARD_HTML = `<!doctype html>
     }
   }
   let recoveryRequestById = {};
-  let loadInFlight = false;
+  const el = id=>document.getElementById(id);
+  const dateFmt=new Intl.DateTimeFormat('fr-FR',{dateStyle:'short',timeStyle:'short',timeZone:'UTC'});
+  function stamp(value){return value?dateFmt.format(new Date(value))+' GMT':'—'}
+  function fullName(m){return [m.firstName,m.lastName].filter(Boolean).join(' ') || 'Nom non renseigné'}
+  const members = body=>fetchJson('/admin/api/members',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  let currentPage=1, filters={}, generation=0, detailNumber=0;
   async function load(){
-    if (loadInFlight) return;
-    loadInFlight = true;
-    const s = document.getElementById('statusFilter').value;
+    const request=++generation;
+    el('before').disabled=el('after').disabled=true;
+    el('pageInfo').textContent='Chargement…';
+    el('rows').replaceChildren();
     try {
-      const [statsResult, payResult] = await Promise.allSettled([
-        fetchJson('/admin/api/stats'),
-        fetchJson('/admin/api/payments'+(s?('?status='+encodeURIComponent(s)):''))
-      ]);
-      if (statsResult.status === 'fulfilled') {
-        const stats = statsResult.value;
-        document.getElementById('stats').innerHTML = [
-          ['Revenu (XOF)', fmt(stats.revenue), 'accent'],
-          ['Paiements réussis', stats.success, 'accent'],
-          ['En attente', stats.pending, 'gold'],
-          ['Échoués', stats.failed, 'danger'],
-          ['Abonnés actifs', stats.activeSubs, ''],
-          ['Utilisateurs', stats.users, ''],
-        ].map(([l,v,c])=>'<div class="card"><div class="label">'+l+'</div><div class="value '+c+'">'+v+'</div></div>').join('');
-      } else {
-        document.getElementById('stats').innerHTML = '<div class="card danger">Statistiques indisponibles : '+esc(statsResult.reason.message)+'</div>';
-      }
-      if (payResult.status === 'fulfilled') {
-        const pay = payResult.value;
-        document.getElementById('rows').innerHTML = (pay.payments||[]).map(p=>
-          '<tr><td>'+esc(new Date(p.createdAt).toLocaleString('fr-FR'))+'</td>'+
-          '<td>'+esc(p.user?p.user.phone:'—')+'</td>'+
-          '<td><code>'+esc(p.transactionId)+'</code></td>'+
-          '<td>'+esc(fmt(p.amount))+' '+esc(p.currency)+'</td>'+
-          '<td>'+esc(p.method||'—')+'</td>'+
-          '<td><span class="badge s-'+esc(p.status)+'">'+esc(p.status)+'</span></td></tr>'
-        ).join('') || '<tr><td colspan="6">Aucun paiement</td></tr>';
-      } else {
-        document.getElementById('rows').innerHTML = '<tr><td colspan="6" class="danger">Paiements indisponibles : '+esc(payResult.reason.message)+'</td></tr>';
-      }
-    } finally {
-      loadInFlight = false;
-    }
+      const data=await members({...filters,page:currentPage});
+      if(request!==generation)return;
+      currentPage=data.page;
+      el('stats').innerHTML=[['Inscrits',data.total],['Abonnés actifs',data.subscribers],['Sans abonnement actif',data.total-data.subscribers],['Inscrits aujourd’hui',data.signups]]
+        .map(([label,n])=>'<div class="card"><div class="label">'+label+'</div><div class="value">'+fmt(n)+'</div></div>').join('');
+      el('now').textContent=stamp(new Date());
+      el('rows').innerHTML=data.members.map(m=>
+        '<tr><td data-label="Membre"><b>'+esc(fullName(m))+'</b></td><td data-label="Téléphone">'+esc(m.phone)+'</td>'+
+        '<td data-label="Pays">'+esc(m.countryName||'—')+'</td><td data-label="Inscription">'+stamp(m.createdAt)+'</td>'+
+        '<td data-label="Abonnement"><div><strong class="'+(m.status==='Actif'?'active-sub':'')+'">'+esc(m.status)+'</strong><small>'+esc(m.plan||'')+'</small></div></td>'+
+        '<td data-label="Fiche"><button data-member="'+esc(m.id)+'" aria-label="Voir la fiche de '+esc(fullName(m))+'">Détails</button></td></tr>'
+      ).join('');
+      el('pageInfo').textContent=data.count?fmt(data.count)+' membre'+(data.count>1?'s':'')+' · Page '+data.page+' sur '+data.pages:'Aucun membre trouvé';
+      el('before').disabled=data.page<=1;
+      el('after').disabled=data.page>=data.pages;
+    } catch(e){if(request===generation)el('pageInfo').textContent=e.message}
   }
+  el('memberFilters').onsubmit=event=>{
+    event.preventDefault(); currentPage=1;
+    filters={q:el('term').value.trim(),country:el('mc').value,status:el('ms').value,day:el('md').value};load();
+  };
+  el('memberFilters').onreset=()=>{filters={};currentPage=1;load()};
+  el('before').onclick=()=>{currentPage--;load();el('directory').scrollIntoView()};
+  el('after').onclick=()=>{currentPage++;load();el('directory').scrollIntoView()};
+  el('memberDialog').onclose=()=>{detailNumber++;el('memberInfo').replaceChildren()};
+  el('rows').onclick=async event=>{
+    const id=event.target.closest('[data-member]')?.dataset.member;
+    if(!id)return;
+    const n=++detailNumber;
+    el('memberInfo').textContent='Chargement…';el('memberDialog').showModal();
+    try {
+      const {member:m}=await members({id});
+      if(n!==detailNumber)return;
+      const fields=[['Identifiant',m.id],['Prénom',m.firstName],['Nom',m.lastName],['Téléphone',m.phone],['Pays',m.countryName],
+        ['Date d’inscription',stamp(m.createdAt)],['Date de naissance',m.birthDate?.split('-').reverse().join('/')],['Lieu de naissance',m.birthPlace],
+        ['Statut',m.status],['Formule',m.plan],['Abonnement créé le',stamp(m.subscribedAt)],['Échéance',stamp(m.expiresAt)],
+        ['Début de l’essai',stamp(m.trialStartedAt)],['Code de parrainage',m.referralCode],['Code du parrain',m.referralUsed?.sponsor?.referralCode],
+        ['Filleuls',m._count.referralsMade]];
+      el('memberInfo').innerHTML='<dl>'+fields.map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v??'—')+'</dd>').join('')+'</dl>';
+    }catch(e){if(n===detailNumber)el('memberInfo').textContent=e.message}
+  };
   async function ingest(){
     const msg = document.getElementById('ingestMsg');
     msg.textContent = '⏳ Ingestion démo…';
@@ -897,7 +973,6 @@ const DASHBOARD_HTML = `<!doctype html>
       alert('❌ '+e.message);
     }
   }
-  document.getElementById('statusFilter').addEventListener('change', load);
   document.getElementById('refreshBtn').addEventListener('click', load);
   document.getElementById('scrapeBtn').addEventListener('click', scrape);
   document.getElementById('ingestBtn').addEventListener('click', ingest);
@@ -911,7 +986,7 @@ const DASHBOARD_HTML = `<!doctype html>
   load();
   loadPicks();
   loadRecoveryRequests();
-  setInterval(load, 15000);
+
   setInterval(loadRecoveryRequests, 30000);
 </script>
 </body></html>`;

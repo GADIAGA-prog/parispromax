@@ -227,3 +227,19 @@ body:is(.pp-document,.pp-admin){font:16px/1.65 system-ui,Arial,sans-serif;--bg:#
  #topline .lime{grid-area:2/2/3/4}
  body #mobile-nav:not(.hidden){top:108px;max-height:calc(100dvh - 118px)}
 }
+
+/* Journaux officiels accessibles avant l’import des partants. */
+#ecd .ecd-empty{grid-template-columns:1fr;min-height:0}
+#ecd .ecd-empty #race-detail{display:none}
+#ecd .ecd-empty .race-list{display:block;max-height:none;height:auto}
+#ecd .ecd-empty .race-sidebar{min-height:0;height:auto}
+#ecd .ecd-next{padding:clamp(12px,3vw,32px);white-space:normal;color:#102749}
+#ecd .ecd-next h3{font:clamp(26px,4vw,38px) PPTitle,Arial;margin:6px 0 18px;text-transform:uppercase}
+#ecd .ecd-next p{font-size:14px;line-height:1.5;color:#435572;margin:18px 0 8px}
+#ecd .ecd-papers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
+#ecd .ecd-paper{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:linear-gradient(140deg,#163766,#07152c);border-radius:16px;box-shadow:0 4px #041125,0 10px 16px #07152c24;padding:clamp(12px,2vw,22px);text-decoration:none;color:white;font:16px PPBody,Arial}
+#ecd .ecd-paper b{background:#c4fa47;color:#07152c;font:26px PPTitle,Arial;padding:9px 12px;border-radius:12px;box-shadow:0 3px #739825}
+#ecd .ecd-paper small{display:block;color:#dce8ff;font-size:13px;margin-top:4px}
+#ecd .ecd-paper strong{margin-left:auto;color:#c4fa47;font-size:13px}
+#ecd .ecd-paper:hover strong{text-decoration:underline}
+#ecd .ecd-paper:focus-visible{outline:3px solid #3969dc;outline-offset:4px}

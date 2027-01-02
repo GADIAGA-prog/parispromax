@@ -1,3 +1,4 @@
+import { Masthead, RaceHero, navy, lime, canvas, relief } from './RaceBrand';
 import React, { useEffect, useState, useCallback } from 'react';
 import { View, Text, StyleSheet, FlatList, ActivityIndicator, RefreshControl, Pressable, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -137,9 +138,7 @@ export default function HistoryScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Résultats</Text>
-      </View>
+      <Masthead/>
 
       <View style={styles.tabs}>
         <Pressable
@@ -162,12 +161,7 @@ export default function HistoryScreen() {
         contentContainerStyle={styles.list}
         ListHeaderComponent={(
           <View style={styles.listHeader}>
-            <View style={styles.resultsVisual}>
-              <Image source={require('../../assets/race-finish.jpg')} style={styles.resultsVisualImage} />
-              <View style={styles.resultsVisualShade}>
-                <Text style={styles.resultsVisualLabel}>ARRIVÉES OFFICIELLES</Text>
-              </View>
-            </View>
+            <RaceHero compact eyebrow="Aujourd’hui et hier" title="Résultats" source={require('../../assets/race-finish.jpg')}/>
 
             {hasAccess ? <View style={styles.rateBanner}>
               <Ionicons name="trending-up" size={20} color={COLORS.onAccent} />
@@ -383,10 +377,10 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surfaceAlt,
   },
   tab: { flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: RADIUS.pill },
-  tabActive: { backgroundColor: COLORS.primary },
+  tabActive: { backgroundColor: navy },
   tabText: { color: COLORS.textMuted, fontSize: FONT.sm, fontWeight: '800' },
-  tabTextActive: { color: COLORS.white },
-  safe: { flex: 1, backgroundColor: COLORS.background },
+  tabTextActive: { color: lime },
+  safe: { flex: 1, backgroundColor: canvas },
   center: { alignItems: 'center', justifyContent: 'center' },
   header: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.sm },
   title: { color: COLORS.text, fontSize: FONT.xxl, fontWeight: '900' },
@@ -414,7 +408,7 @@ const styles = StyleSheet.create({
   list: { padding: SPACING.md, paddingBottom: SPACING.xxl, flexGrow: 1 },
   empty: { alignItems: 'center', justifyContent: 'center', paddingTop: SPACING.xxl, gap: SPACING.md, paddingHorizontal: SPACING.xl },
   emptyText: { color: COLORS.textMuted, textAlign: 'center', fontSize: FONT.sm, lineHeight: 20 },
-  card: {
+  card: { ...relief,
     backgroundColor: COLORS.surface, borderRadius: RADIUS.md, padding: SPACING.md,
     marginBottom: SPACING.sm, borderWidth: 1, borderColor: COLORS.border,
   },
@@ -462,7 +456,7 @@ const styles = StyleSheet.create({
   winningTickets: { marginTop: SPACING.sm, padding: SPACING.sm, borderRadius: RADIUS.sm, backgroundColor: COLORS.surface },
   winningTicketsTitle: { color: COLORS.text, fontSize: FONT.sm, fontWeight: '900', marginBottom: 4 },
   winningTicketText: { color: COLORS.textMuted, fontSize: FONT.sm - 1, lineHeight: 18 },
-  gainHero: { alignItems: 'center', marginTop: SPACING.sm, padding: SPACING.md, borderRadius: RADIUS.sm, backgroundColor: COLORS.primary },
+  gainHero: { alignItems: 'center', marginTop: SPACING.sm, padding: SPACING.md, borderRadius: RADIUS.sm, backgroundColor: navy },
   gainHeroLabel: { color: COLORS.white, fontSize: 9, fontWeight: '900', letterSpacing: 0.7, textAlign: 'center' },
   gainHeroAmount: { color: COLORS.gold, fontSize: 28, lineHeight: 34, fontWeight: '900', marginTop: 3, textAlign: 'center' },
   gainHeroNote: { color: COLORS.white, opacity: 0.78, fontSize: FONT.sm - 1, marginTop: 2, textAlign: 'center' },
@@ -477,7 +471,7 @@ const styles = StyleSheet.create({
     height: 150,
     overflow: 'hidden',
     borderRadius: RADIUS.lg,
-    backgroundColor: COLORS.primary,
+    backgroundColor: navy,
   },
   resultsVisualImage: { width: '100%', height: '100%' },
   resultsVisualShade: {

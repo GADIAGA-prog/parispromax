@@ -1,3 +1,4 @@
+import { RaceHero, canvas, relief } from './RaceBrand';
 import React, { useEffect, useState } from 'react';
 import {
   View,
@@ -381,13 +382,10 @@ export default function PaywallScreen({ navigation }) {
 
   if (IS_PLAY_DISTRIBUTION) {
     return (
-      <SafeAreaView style={styles.safe} edges={['bottom']}>
+      <SafeAreaView style={styles.safe} edges={navigation.getParent()?.getState()?.type==='stack'?['top']:['bottom']}>
         <ScrollView contentContainerStyle={styles.content}>
-          <View style={styles.hero}>
-            <Ionicons name="diamond" size={36} color={COLORS.gold} />
-            <Text style={styles.title}>Votre accès ParisPromax</Text>
-            <Text style={styles.subtitle}>Consultez ici l’état de votre abonnement.</Text>
-          </View>
+        <RaceHero compact eyebrow="Abonnements" title="Votre accès ParisPromax" subtitle="Consultez ici l’état de votre abonnement."/>
+
           <View style={styles.perks}>
             {PERKS.map((perk) => (
               <View key={perk} style={styles.perkRow}>
@@ -419,13 +417,9 @@ export default function PaywallScreen({ navigation }) {
   }
 
   return (
-    <SafeAreaView style={styles.safe} edges={['bottom']}>
+    <SafeAreaView style={styles.safe} edges={navigation.getParent()?.getState()?.type==='stack'?['top']:['bottom']}>
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.hero}>
-          <Ionicons name="diamond" size={36} color={COLORS.gold} />
-          <Text style={styles.title}>Choisissez votre formule</Text>
-          <Text style={styles.subtitle}>Sans engagement · Activation immédiate</Text>
-        </View>
+        <RaceHero compact eyebrow="Abonnements" title="Choisissez votre formule" subtitle="Sans engagement · Activation immédiate"/>
 
         {/* Plans */}
         {plans.map((p) => {
@@ -645,17 +639,17 @@ export default function PaywallScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.background },
+  safe: { flex: 1, backgroundColor: canvas },
   content: { padding: SPACING.lg, paddingBottom: SPACING.xxl },
   hero: { alignItems: 'center', marginVertical: SPACING.md },
   title: { color: COLORS.text, fontSize: FONT.xl, fontWeight: '900', marginTop: SPACING.sm },
   subtitle: { color: COLORS.textMuted, fontSize: FONT.sm, marginTop: 4 },
-  plan: {
+  plan: { ...relief,
     flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.surface,
     borderRadius: RADIUS.md, padding: SPACING.md, marginBottom: SPACING.sm,
     borderWidth: 1.5, borderColor: COLORS.border,
   },
-  planActive: { borderColor: COLORS.accent },
+  planActive: { borderColor: "#549619", backgroundColor:"#efffd9" },
   planLabel: { color: COLORS.text, fontWeight: '800', fontSize: FONT.md },
   planSub: { color: COLORS.textFaint, fontSize: FONT.sm - 1, marginTop: 2 },
   priceCol: { alignItems: 'flex-end' },
@@ -666,7 +660,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.gold, borderRadius: RADIUS.sm, paddingHorizontal: 6, paddingVertical: 1, marginTop: 2,
   },
   discountText: { color: '#06251c', fontWeight: '900', fontSize: FONT.sm - 3 },
-  perks: {
+  perks: { ...relief,
     backgroundColor: COLORS.surface, borderRadius: RADIUS.lg, padding: SPACING.md,
     borderWidth: 1, borderColor: COLORS.border, marginVertical: SPACING.md,
   },
