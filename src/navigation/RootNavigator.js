@@ -41,10 +41,12 @@ function MainTabs() {
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: COLORS.accent,
-        tabBarInactiveTintColor: COLORS.textMuted,
+        tabBarLabel: ({'Courses du jour':'Accueil','Abonnements':'Offres','Pronostics':'Pronos'})[route.name] || route.name,
+        tabBarLabelStyle:{fontSize:11,fontWeight:'700'},
+        tabBarActiveTintColor: '#c4fa47',
+        tabBarInactiveTintColor: '#b8c8df',
         tabBarStyle: {
-          backgroundColor: COLORS.surface,
+          backgroundColor: '#07152c',
           borderTopColor: COLORS.border,
         },
         tabBarIcon: ({ color, size }) => {
@@ -84,7 +86,7 @@ export default function RootNavigator() {
     <NavigationContainer theme={navTheme}>
       <Stack.Navigator
         screenOptions={{
-          headerStyle: { backgroundColor: COLORS.primary },
+          headerStyle: { backgroundColor: '#07152c' },
           headerTintColor: COLORS.white,
           headerTitleStyle: { fontWeight: '900' },
           contentStyle: { backgroundColor: COLORS.background },
