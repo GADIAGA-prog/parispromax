@@ -27,7 +27,11 @@ async function call(path, token, body) {
     headers:{Accept:'application/json','Content-Type':'application/json',...(token ? {Authorization:'Bearer '+token} : {})},
     body:body ? JSON.stringify(body) : undefined
   });
-  if (!raw.ok) throw Error('Échec API');
+  if (!raw.ok) {
+    // Keep diagnostics limited to the HTTP status. Never log tokens or response bodies.
+    console.warn('Sandbox API', path==='oauth/login'?'login':body?'create':'check',raw.status);
+    throw Error('Échec API');
+  }
   return raw.json();
 }
 async function authenticate(api_key,api_password) {
@@ -128,7 +132,8 @@ ${session?access+result+scenarios+plans+'<form method="post" action="/logout"><b
 }
 const server=http.createServer(async(req,res)=>{
   const send=(code,data='',type='text/plain')=>{
-    res.writeHead(code,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer',
+    // Preserve Origin on same-site form POSTs while withholding referrers from third parties.
+    res.writeHead(code,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'same-origin',
       'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://secure.cinetpay.net https://secure.sandbox.cinetpay.net",
       'X-Robots-Tag':'noindex, nofollow','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'});
     res.end(data);
