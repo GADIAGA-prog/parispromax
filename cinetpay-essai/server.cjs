@@ -26,6 +26,8 @@ function explainLogin(httpStatus, data, credentials) {
   // Never echo provider text, credentials or arbitrary response fields.
   const code = /^\d{3,5}$/.test(String(data?.code)) ? ' · code '+Number(data.code) : '';
   const header = 'CinetPay Sandbox · HTTP '+httpStatus+code+'. ';
+  if (data?.status === 'NOT_ALLOWED' || Number(data?.code) === 2011)
+    return header+'Adresse IP du serveur refusée par CinetPay. Vérifiez la liste blanche IP du compte Sandbox. Aucun paiement lancé.';
   const pass = credentials.api_password;
   if (data?.status === 'INVALID_CREDENTIALS' || Number(data?.code) === 1005) {
     let detail = 'CinetPay a refusé la combinaison clé et mot de passe API. Vérifiez la paire du même compte Sandbox.';
@@ -130,7 +132,8 @@ function page(session,notice='') {
     '</p><form action="/status" method="post"><button>Vérifier auprès de CinetPay</button></form>'+
     (o.status==='pending'?'<form action="/checkout" method="post"><button class="plain">Rouvrir le guichet de test</button></form>':'')+'</section>':'';
   const plans='<section><h2>Choisir une formule</h2><form method="post" action="/start">'+
-    PLANS.map((p,i)=>'<label class="row"><input type="radio" name="plan" value="'+p.id+'" '+(i===0?'checked':'')+'><span>'+p.label+'<small>'+p.days+' j</small></span><strong>'+money(p.pricePromo)+'</strong></label>').join('')+
+    '<p>Orange Money Burkina Faso indique un minimum de 300 FCFA. Pour cet essai, choisissez une formule à partir de ce montant.</p>'+
+    PLANS.map(p=>'<label class="row"><input type="radio" name="plan" value="'+p.id+'" '+(p.id==='weekly'?'checked':'')+'><span>'+p.label+'<small>'+p.days+' j'+(p.pricePromo<300?' · Sous le minimum Orange BF':'')+'</small></span><strong>'+money(p.pricePromo)+'</strong></label>').join('')+
     '<p>Le guichet CinetPay s’ouvrira avec un profil fictif. Utilisez uniquement les numéros de simulation.</p><button>Ouvrir le guichet de test →</button></form></section>';
   const scenarios='<section><h2>Orange Money · Burkina Faso</h2><p>Dans le guichet de test, choisissez le Burkina Faso (+226) et entrez uniquement les huit chiffres du scénario.</p><div class="row">Succès immédiat <b>05050700</b></div><div class="row">Refus immédiat <b>05050703</b></div><div class="row">Succès différé <b>05050701</b></div><div class="row">Refus différé <b>05050704</b></div><small>Si un débit réel, un PIN ou votre propre numéro est demandé, interrompez l’essai.</small></section>';
   return `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ParisPromax · Essais CinetPay</title>
